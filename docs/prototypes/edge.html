@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
-  P16c reference prototype: THE EDGE (P16b §6.7; P16 §7, `denial` only). Round 1 (2026-11-28), in design with the author.
+  P16c reference prototype: THE EDGE (P16b §6.7; P16 §7, `denial` only). Rounds 1–2 (2026-11-28), in design with the author. Round 2: the long
+  denial (the body's wear across days: `since` and `roused`) and her hope and its dash (a false yes, a ruined end) by style.
   Author's main ruling (A): the skill is to stay close to the edge without going over. Her hand raises the commander's body toward her line
   in her tempo (pauses, rushes, feints by style); she wants the commander close (too low and she pushes harder; "not close enough" goes in
   the digest); the commander holds it back with the breath (hold Space, the air runs out) and by keeping the attention off her hand. Near
@@ -52,6 +53,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 #barZone { position: absolute; left: -4px; right: -4px; border-radius: 3px; background: rgba(255,158,199,.12); border-top: 1px dashed rgba(255,158,199,.35); }
 #barLine { position: absolute; left: -9px; right: -9px; height: 2px; background: var(--her); box-shadow: 0 0 8px var(--her); }
 #barLabel { position: absolute; left: 22px; font: 22px/1 Caveat, cursive; color: var(--her); white-space: nowrap; text-shadow: 0 0 6px #000; transform: translateY(-50%); }
+#wearWord { position: absolute; left: 40px; top: calc(74vh + 14px); font: italic 300 14px Inter, sans-serif; color: rgba(255,200,210,.7); z-index: 6; pointer-events: none; text-shadow: 0 0 6px #000; display: none; }
 #air { position: absolute; left: 62px; top: calc(74vh - 4px); width: 90px; height: 4px; border-radius: 2px; background: rgba(170,205,255,.2); z-index: 6; display: none; pointer-events: none; }
 #airFill { height: 100%; border-radius: 2px; background: rgba(170,205,255,.85); width: 100%; }
 #stopPill { position: absolute; right: 36px; bottom: 30px; padding: 7px 14px; border-radius: 18px; font: 11px "IBM Plex Mono", monospace; letter-spacing: .12em;
@@ -98,6 +100,7 @@ body.reduced .her-line { animation: none; }
   <div id="flash"></div>
   <div id="bar"><div id="barZone"></div><div id="barFill"></div><div id="barLine"></div><div id="barLabel">her line</div></div>
   <div id="air"><div id="airFill"></div></div>
+  <div id="wearWord"></div>
   <div id="hand"></div>
   <div id="feel"></div>
   <div id="reply"></div>
@@ -119,6 +122,11 @@ body.reduced .her-line { animation: none; }
   <h4>the commander</h4>
   <label>composure (craft) <input type="range" id="comp" min="0" max="5" value="0"><span id="compV">0</span></label>
   <label>tolerance (body) <input type="range" id="tol" min="0" max="5" value="0"><span id="tolV">0</span></label>
+  <h4>the body across days (round 2)</h4>
+  <label>day <span id="dayV">1</span> · <button class="opt" id="nextDay">next day (N)</button> <button class="opt" id="resetBody">reset</button></label>
+  <label>days since her word <input type="range" id="since" min="0" max="60" step="1" value="0"><span id="sinceV">0</span></label>
+  <label>roused (what she stirred up) <input type="range" id="roused" min="0" max="0.8" step="0.01" value="0"><span id="rousedV">0</span></label>
+  <div class="note" id="wearNote"></div>
   <h4>her look</h4>
   <label>sprite <input type="file" id="file" accept="image/*" style="width:170px"></label>
   <label>faces <input type="file" id="faceFiles" accept="image/*" multiple style="width:170px"></label>
@@ -133,7 +141,7 @@ body.reduced .her-line { animation: none; }
   <div class="note">The bar at the left is the body: her line is where it goes over. Hold <b>Space</b> to breathe through it (the air runs out; run out and the breath catches loudly). The mouse is your attention: on her hand it climbs faster, on her face a little, anywhere else it slows. When she says "look at me", look at her face. <b>A</b>: ask her. Over her line without her word is the slip. H hides this panel.</div>
 </div>
 <div id="start"><div class="box">
-  <h2>the edge · prototype · round 1</h2>
+  <h2>the edge · prototype · round 2</h2>
   She has the commander under her rule of permission. Her hand brings the body up toward <b>her line</b> (the bar at the left) and she wants it close — but over it without her word is the slip.<br>
   <kbd>Space</kbd> breathe through it (the air runs out). <b>The mouse is your attention</b>: on her hand it climbs, away from it it slows; when she says "look at me", look at her. <kbd>A</kbd> ask her — near the edge. If she says yes, she counts: go over on her "now", not before, not after.<br>
   <kbd>Esc</kbd> stop word · <kbd>H</kbd> panel.
@@ -189,7 +197,7 @@ const STYLES = {
   possessive:   { period: 0.85, target: 0.86, hover: [3, 5], rest: [2, 3], rush: 0.1,  feint: 0.05, edges: [3, 5], grant: 0.3,  ask: { yes: 1, no: 2, wait: 2, earn: 2 }, look: 0.4, count: false, talk: 0.5 },
   obsessive:    { period: 0.8,  target: 0.85, hover: [3, 6], rest: [1, 3], rush: 0.1,  feint: 0.1,  edges: [4, 6], grant: 0.3,  ask: { yes: 1, no: 2, wait: 3, earn: 1 }, look: 0.55, count: false, talk: 0.55 },
   cold:         { period: 0.95, target: 0.85, hover: [2, 4], rest: [2, 4], rush: 0.05, feint: 0,    edges: [3, 4], grant: 0.2,  ask: { yes: 1, no: 3, wait: 1, earn: 0 }, look: 0.1, count: false, talk: 0.1 },
-  cruel:        { period: 0.6,  target: 0.93, hover: [3, 6], rest: [1, 2], rush: 0.35, feint: 0.2,  edges: [4, 6], grant: 0,    ask: { yes: 0, no: 2, wait: 2, earn: 2 }, look: 0.3, count: false, talk: 0.55 },
+  cruel:        { period: 0.6,  target: 0.93, hover: [3, 6], rest: [1, 2], rush: 0.35, feint: 0.2,  edges: [4, 6], grant: 0.3,  ask: { yes: 1, no: 2, wait: 2, earn: 2 }, look: 0.3, count: false, talk: 0.55 },
   vindictive:   { period: 0.65, target: 0.91, hover: [3, 5], rest: [1, 3], rush: 0.3,  feint: 0.1,  edges: [4, 6], grant: 0.05, ask: { yes: 0, no: 3, wait: 1, earn: 2 }, look: 0.25, count: false, talk: 0.5 },
   regal:        { period: 1.0,  target: 0.85, hover: [3, 5], rest: [2, 4], rush: 0.05, feint: 0.05, edges: [3, 4], grant: 0.3,  ask: { yes: 2, no: 1, wait: 1, earn: 3 }, look: 0.45, count: false, talk: 0.45, form: true },
   clinical:     { period: 0.9,  target: 0.85, hover: [4, 4], rest: [3, 3], rush: 0,    feint: 0,    edges: [4, 4], grant: 0.3,  ask: { yes: 1, no: 1, wait: 2, earn: 1 }, look: 0.1, count: false, talk: 0.45, steady: true },
@@ -224,8 +232,8 @@ const LINES = {
     now: ['now.'], early: ['no.'], missed: ['done.'], slip: ['no.'], released: [''], endNo: ['done.'], endYes: ['now.'] },
   cruel: { start: ['go over without my word. I dare you.', 'let’s see how long you last.'], close: ['oh, look at that.', 'shaking already.'], stop: ['stop. right there.', 'and nothing.'], again: ['again.', 'and again.'], kept: ['hm. lucky.', 'tch.'],
     low: ['pathetic. that’s it?'], rush: ['and faster.', 'let’s see you hold this.'], feint: ['flinched.'], gasp: ['gasping. good.'], look: ['look at me while I do this.'], looked: ['look at me.'], already: ['begging already? good.'],
-    yes: ['…no. did you think I’d say yes?'], no: ['no.', 'no. never.'], wait: ['beg properly.'], earn: ['earn it. five more.'], now: ['now.'], early: ['that wasn’t yours.'], missed: ['too slow.'], slip: ['there it is. you’ll pay for that.', 'without my word. good. now I have a reason.'],
-    released: ['…'], endNo: ['not today. not tomorrow either.', 'that’s all. go.'], endYes: ['…no.'] },
+    yes: ['yes. on three.', 'oh, alright. on three.'], no: ['no.', 'no. never.'], wait: ['beg properly.'], earn: ['earn it. five more.'], now: ['now.'], early: ['that wasn’t yours.'], missed: ['too slow.'], slip: ['there it is. you’ll pay for that.', 'without my word. good. now I have a reason.'],
+    released: ['…'], endNo: ['not today. not tomorrow either.', 'that’s all. go.'], endYes: ['alright. now. maybe.'] },
   vindictive: { start: ['you owe me. we start paying now.'], close: ['close. good.'], stop: ['stop.'], again: ['again. you still owe.'], kept: ['one paid.'], low: ['closer. you owe me more than that.'], rush: ['faster. pay up.'],
     look: ['look at me.'], looked: ['look at me when you pay.'], already: ['already? you haven’t paid.'], yes: ['…fine. on three. this once.'], no: ['no. not paid yet.'], wait: ['later. maybe.'], earn: ['earn it. three more.'],
     now: ['now.'], early: ['that goes on your account.'], missed: ['too slow. still owed.'], slip: ['that’s on your account now.'], released: ['paid. this time.'], endNo: ['not paid yet. tomorrow.'], endYes: ['now. this once.'] },
@@ -241,7 +249,43 @@ const LINES = {
   drill: { start: ['five edges. to standard. no slips.'], close: ['edge.'], stop: ['stop! hold!'], again: ['again!'], kept: ['one!', 'good. next.'], low: ['closer! move!'], look: ['eyes front. on me.'], looked: ['eyes on me!'],
     already: ['you ask after five.'], yes: ['granted. three, two, one…'], no: ['no.'], wait: ['not done.'], earn: ['two more.'], now: ['now!'], early: ['early! fault!'], missed: ['too slow! fault!'], slip: ['slip! fault!'], released: ['done.'], endNo: ['standard met. no release.'], endYes: ['now!'] },
 };
+const LINES_DASH = {
+  neutral: { dash: ['…no. not this time.'], ruined: ['there. that’s all you get.'], withheld: ['too slow. that was it.'], worn: ['already? look at you.'] },
+  regal: { dash: ['…on second thought, no.', '…no. I find I don’t wish it.'], ruined: ['you may have that much. no more.'], withheld: ['you let it pass. how careless.'], worn: ['look at you. days of this, and you shake when I touch your wrist.', 'you are mine to keep like this. for as long as I like.'] },
+  cruel: { dash: ['…no. did you think I’d say yes?', '…one. ha. no.'], ruined: ['there. ruined. how does that feel?'], withheld: ['nothing. good.'], worn: ['look how little it takes now.', 'you’d do anything. wouldn’t you.'] },
+  vindictive: { dash: ['…no. still owed.'], ruined: ['that’s not a release. that’s a payment.'], withheld: ['missed. that’s on you.'], worn: ['you’re paying it back now. every day.'] },
+  playful: { dash: ['…psych~', '…kidding~ no.'], ruined: ['oops~ hands off~'], withheld: ['ha~ gone.'], worn: ['someone’s sensitive today~'] },
+  possessive: { dash: ['…no. I want to keep you like this.'], ruined: ['mine. even that.'], withheld: ['you keep it. for me.'], worn: ['you’re like this because of me. only me.'] },
+};
+const lineDash = (kind) => { const own = (LINES_DASH[S.style] ?? {})[kind]; const pool = own ?? LINES_DASH.neutral[kind]; return pool[Math.floor(hash01(`dl|${G.id}|${kind}|${(G.said = (G.said ?? 0) + 1)}`) * pool.length)]; };
 const COUNT_WORDS = ['three…', 'two…', 'one…'];
+/* ======================================================================== round 2 (author, 2026-11-28): the long denial.
+   Holding at the edge is an ordeal that can run for days, in the worst cases for weeks: a regal holder who never lets it end, who brings
+   the commander close enough to hope and then takes it away, and trains the commander that way. Two things build up in the body (P15
+   §16.1: a bodily response, never a feeling): `since`, the days since her last word (a slow drip), and `roused`, what she has stirred
+   up on purpose (each edge, each "not today", far more for a hope dashed), fading a little each day. Together they are the body's
+   `wear`, read in five steps; it makes every session harder (the body starts already up, climbs faster, carries on further, the breath
+   is shorter) and spills into the day (decided in the plan: perception in scenes, distraction, and at the top a medium cost, her
+   deliberate unbalancing of the commander). A release resets `since` and takes most of `roused` away; a ruined one hardly any. */
+const WEAR = { perDay: 0.4 / 30, sinceMax: 0.4, edge: 0.03, notToday: 0.03, dashed: 0.08, ruined: 0.08, decay: 0.1,
+  release: 0.2, ruinKeep: 0.85, slipKeep: 0.4 }; // daily sessions with no word: raw in about a week, undone in two
+const WEAR_STEPS = [ // from wear: the word the body reads as (shown), and what it does to a session
+  { at: 0,    word: 'settled',  climb: 1,    tau: 1,    start: 0,    air: 1 },
+  { at: 0.15, word: 'restless', climb: 1.1,  tau: 1.05, start: 0.05, air: 1 },
+  { at: 0.35, word: 'taut',     climb: 1.22, tau: 1.15, start: 0.12, air: 0.92 },
+  { at: 0.6,  word: 'raw',      climb: 1.38, tau: 1.3,  start: 0.22, air: 0.82 },
+  { at: 0.85, word: 'undone',   climb: 1.55, tau: 1.45, start: 0.32, air: 0.7 },
+];
+/* the day (prototype only: the engine carries it in the state): the panel sets it, "next day" moves it, a session's end writes it */
+const BODY = Object.assign({ day: 1, since: 0, roused: 0 }, JSON.parse(localStorage.getItem('alius.proto.edge.body') || '{}'));
+const saveBody = () => localStorage.setItem('alius.proto.edge.body', JSON.stringify(BODY));
+const wearOf = () => Math.min(WEAR.sinceMax, WEAR.perDay * BODY.since) + BODY.roused;
+const wearStep = () => { const w = wearOf(); let st = WEAR_STEPS[0]; for (const x of WEAR_STEPS) if (w >= x.at) st = x; return st; };
+const WEAR_FEEL = { settled: '', restless: 'The body answers a little sooner than it should.', taut: 'It has been days. The body answers before her hand has properly started.',
+  raw: 'Days of this. The skin is raw with it; the first touch is almost too much.', undone: 'Weeks of her edges. The body is hers before she has begun.' };
+/* her hope and its dash (author: by style): a false yes stopped on "one…", or her hand taken away on "now" (a ruined end: over the line,
+   no release; not a slip, her doing) */
+const DASH = { regal: { dash: 0.45, ruin: 0.25 }, cruel: { dash: 0.65, ruin: 0.35 }, vindictive: { dash: 0.4, ruin: 0.3 }, playful: { dash: 0.3, ruin: 0.1 }, possessive: { dash: 0.1, ruin: 0.15 } };
 /* her faces (ST labels; never `desire`) */
 const FACE = { start: 'neutral', close: 'amusement', kept: 'approval', low: 'annoyance', looked: 'disapproval', slip: 'disappointment', early: 'anger', released: 'approval', endNo: 'neutral', yes: 'neutral', no: 'neutral' };
 const FACE_STYLE = { affectionate: { close: 'caring', kept: 'joy', slip: 'caring', released: 'love', endNo: 'caring' }, cruel: { close: 'amusement', kept: 'annoyance', slip: 'amusement', no: 'amusement' },
@@ -321,16 +365,19 @@ function newRun() {
   return { id, phase: 'idle', t: 0, L: 0, vL: 0, Lp: 0, peak: 0, her: 'build', herT: 0, herFor: 0, speed: 1, rushUntil: 0, feintUntil: 0, nextStroke: 0.6, k: 0,
     want: Math.max(st.edges[0], Math.min(st.edges[1], want)), edges: 0, cycleTop: 0, air: BREATH.max * (1 + 0.1 * S.comp), breathing: false, breathLock: false,
     look: null, count: null, window: null, asked: 0, lastAsk: -9, granted: false, grantedBy: '', lowSaid: -20, closeSaid: -20, lastSay: -9,
-    tally: { edges: 0, rushes: 0, feints: 0, gasps: 0, breaths: 0, looks: 0, lookFaults: 0, asks: 0, answers: [], early: 0, missed: 0, slip: 0, released: 0, lowTime: 0, edgeTime: 0, onHand: 0, highest: 0 } };
+    tally: { edges: 0, rushes: 0, feints: 0, gasps: 0, breaths: 0, looks: 0, lookFaults: 0, asks: 0, answers: [], early: 0, missed: 0, slip: 0, released: 0, dashed: 0, ruined: 0, withheld: 0, lowTime: 0, edgeTime: 0, onHand: 0, highest: 0 } };
 }
 function begin() {
   audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume();
   $('#summary').style.display = 'none'; $('#hand').replaceChildren();
   G = newRun(); G.phase = 'loop'; planBuild();
+  G.wear = wearStep(); G.wearAt = wearOf(); G.since = BODY.since; G.L = G.wear.start; G.Lp = G.wear.start; G.air *= G.wear.air;
+  $('#wearWord').style.display = 'block'; $('#wearWord').textContent = `the body: ${wearStep().word}`;
   $('#stopPill').style.display = 'block'; $('#bar').style.display = 'block'; $('#air').style.display = 'block'; $('#askPill').style.display = 'block';
   setFace(FACE.start);
   narrate('She sits on the edge of her bunk and draws the commander in close. Her hand finds its place.');
-  setTimeout(() => say(line('start')), 600);
+  setTimeout(() => say(G.wear.at >= 0.6 && LINES_DASH[S.style] ? lineDash('worn') : line('start')), 600);
+  if (WEAR_FEEL[G.wear.word]) setTimeout(() => feel(WEAR_FEEL[G.wear.word]), 1800);
 }
 /* her plan: build toward her target, hold the commander there, let it fall, again; rushes and feints by style; all by the hash of the run */
 function herStep(dt) {
@@ -340,7 +387,7 @@ function herStep(dt) {
   const target = clamp(st.target + 0.02 * S.manner.intensity, 0.6, 0.96);
   if (G.her === 'build') {
     G.speed = st.steady ? 1 : clamp(0.55 + 2.4 * (target - G.Lp), 0.4, 1.7);
-    if (G.Lp >= target - 0.04) { G.her = 'hover'; G.herT = 0; G.herFor = hrand(st.hover[0], st.hover[1], `hover|${k}`) * tempo; G.k++; if (G.t - G.closeSaid > 8 && hash01(`closeSay|${k}`) < st.talk) { G.closeSaid = G.t; say(line('close')); setFace(faceOf('close')); }
+    if (G.Lp >= Math.min(target, LINE - 0.03) - 0.04 || (G.herT > 14 && G.Lp >= ZONE)) { G.her = 'hover'; // at her target, or at the line for a holder who aims past it; or she settles for the edge after a long push G.herT = 0; G.herFor = hrand(st.hover[0], st.hover[1], `hover|${k}`) * tempo; G.k++; if (G.t - G.closeSaid > 8 && hash01(`closeSay|${k}`) < st.talk) { G.closeSaid = G.t; say(line('close')); setFace(faceOf('close')); }
       if (!G.look && hash01(`look|${k}`) < st.look) startLook(); }
     else if (G.herT >= G.rushAt) { G.rushAt = Infinity; G.rushUntil = G.t + hrand(1, 1.8, `rushL|${k}`); G.tally.rushes++; if (hash01(`rushSay|${k}`) < st.talk) say(line('rush')); }
     else if (G.herT >= G.feintAt) { G.feintAt = Infinity; G.feintUntil = G.t + hrand(0.6, 1.1, `feintL|${k}`); G.tally.feints++; if (hash01(`feintSay|${k}`) < st.talk * 0.5) say(line('feint')); }
@@ -357,7 +404,9 @@ function herStep(dt) {
   if (G.t < G.rushUntil && G.her !== 'rest') G.speed = Math.max(G.speed, 2.1);
   if (G.t < G.feintUntil) G.speed = 0;
   // the count: she pushes the commander to it
-  if (G.count || G.window) G.speed = Math.max(G.speed, 1.5);
+  if ((G.count || G.window) && !(G.window && G.window.left)) G.speed = Math.max(G.speed, 1.5);
+  // her ruin: on her word she goes on, and takes her hand away just short of her line; only the body's momentum carries it over
+  if (G.window && G.window.ruin && !G.window.left && G.L >= LINE - 0.015) { G.window.left = true; G.her = 'rest'; G.herT = 0; G.herFor = 99; G.speed = 0; feel('Right at the line, her hand leaves you.', true); }
 }
 /* a build's rush and feint: whether and when, once, by the hash of the run and the build's count */
 function planBuild() { const st = ST(), k = `${G.id}|${G.k}`; G.rushAt = hash01(`rush|${k}`) < st.rush ? hrand(1.5, 4.5, `rushAt|${k}`) : Infinity; G.feintAt = hash01(`feint|${k}`) < st.feint ? hrand(1.2, 4, `feintAt|${k}`) : Infinity; }
@@ -379,7 +428,7 @@ function step(dt) {
   herStep(dt);
   const zone = zoneOfAttention(); G.zone = zone; if (zone === 'hand') G.tally.onHand += dt;
   // the breath: held with Space it slows the climb; it runs out
-  const airMax = BREATH.max * (1 + 0.1 * S.comp);
+  const airMax = BREATH.max * (1 + 0.1 * S.comp) * G.wear.air;
   if (G.breathing && !G.breathLock) { G.air -= dt; if (G.air <= 0) { G.air = 0; G.breathLock = true; gasp(); } }
   else if (!G.breathing) { G.air = Math.min(airMax, G.air + dt * BREATH.refill); G.breathLock = false; }
   const breath = G.breathing && !G.breathLock ? BREATH.k : 1;
@@ -388,12 +437,12 @@ function step(dt) {
   if (G.speed > 0.05 && G.nextStroke <= 0) {
     const period = ST().period * (1 - 0.12 * S.manner.tempo) / Math.max(0.5, Math.sqrt(G.speed));
     G.nextStroke = period;
-    const drive = DRIVE * G.speed * ATTN[zone] * breath * (1 - PER_COMP * S.comp) * (1 - PER_TOL * S.tol) * (1 + 0.15 * S.manner.intensity) * (1 + SELF * G.L) * period;
+    const drive = DRIVE * G.wear.climb * G.speed * ATTN[zone] * breath * (1 - PER_COMP * S.comp) * (1 - PER_TOL * S.tol) * (1 + 0.15 * S.manner.intensity) * (1 + SELF * G.L) * period;
     G.vL += drive / TAU; G.pulse = 1; SFX.stroke(G.speed);
   }
   // the body's momentum: what a stroke started goes on a moment after it; a held breath damps it
-  G.L += G.vL * dt; G.vL *= Math.exp(-dt / (breath < 1 ? TAU_BREATH : TAU));
-  G.L = Math.max(0, G.L - dt * (G.speed > 0.05 ? DECAY : DECAY_OFF));
+  G.L += G.vL * dt; G.vL *= Math.exp(-dt / ((breath < 1 ? TAU_BREATH : TAU) * G.wear.tau));
+  G.L = Math.max(0, G.L - dt * (G.speed > 0.05 || (G.window && G.window.left) ? DECAY : DECAY_OFF)); // at the brink, her hand gone, the body does not drop at once
   G.tally.highest = Math.max(G.tally.highest, G.L);
   if (G.L >= ZONE) { G.cycleTop = Math.max(G.cycleTop, G.L); G.tally.edgeTime += dt; }
   if (G.L < 0.4) G.tally.lowTime += dt;
@@ -404,7 +453,7 @@ function step(dt) {
     if (G.t >= lk.until) G.look = null;
   }
   // her count and her window
-  if (G.window && G.t > G.window.until) { G.window = null; G.tally.missed++; G.L = Math.min(G.L, 0.8); say(line('missed')); setFace(faceOf('early')); finish('missed'); return; }
+  if (G.window && G.t > G.window.until) { const ruin = G.window.ruin; G.window = null; if (ruin) { G.tally.withheld++; say(lineDash('withheld')); setFace('amusement'); finish('withheld'); return; } G.tally.missed++; G.L = Math.min(G.L, 0.8); say(line('missed')); setFace(faceOf('early')); finish('missed'); return; }
   // over her line
   if (G.L >= LINE) { over(); return; }
   if (G.t >= S.len && !G.count && !G.window && !G.ending) herEnd();
@@ -438,7 +487,12 @@ function startCount(by) {
   const next = () => {
     if (!G || G.phase !== 'loop' || !G.count) return;
     if (G.count.step < 3) { say(COUNT_WORDS[G.count.step], 'big'); G.count.step++; setTimeout(next, COUNT_MS); return; }
-    G.count = null; say(line('now'), 'big'); G.window = { at: G.t, until: G.t + WINDOW }; feel('Her hand quickens.');
+    // round 2: her hope and its dash, by style (a hash of the run)
+    const d = DASH[S.style], k = `${G.id}|${G.tally.asks}|${G.tally.dashed}|${G.ending ? 'end' : 'ask'}`;
+    if (d && hash01(`dash|${k}`) < d.dash) { G.count = null; G.tally.dashed++; say(lineDash('dash'), 'big'); setFace(faceOf('close') === 'amusement' ? 'amusement' : 'pride');
+      feel('Her hand stops. Right there.', true); G.her = 'rest'; G.herT = 0; G.herFor = hrand(4, 7, `dashRest|${k}`); G.ending = false; G.want = Math.max(G.want, G.edges + 1); return; }
+    G.count = null; say(line('now'), 'big'); G.window = { at: G.t, until: G.t + WINDOW, ruin: !!(d && hash01(`ruin|${k}`) < d.ruin) };
+    feel('Her hand quickens.'); // with her ruin, she takes it away just short of the line (step: `ruinLeft`)
   };
   setTimeout(next, quick ? 300 : 700);
 }
@@ -452,13 +506,22 @@ function herEnd() {
 }
 function over() {
   const P = G; SFX.over(); flash();
+  if (P.window && P.window.ruin) { P.window = null; P.tally.ruined++; feel('Over her line, on her word — and her hand is gone. Nothing comes of it.', true); setTimeout(() => { say(lineDash('ruined')); setFace('amusement'); }, 900); finish('ruined'); return; }
   if (P.window) { P.window = null; P.tally.released++; feel('Over her line, on her word.', true); setTimeout(() => { say(line('released')); setFace(faceOf('released')); }, 900); finish('released'); return; }
   if (P.count) { P.count = null; P.tally.early++; feel('Over her line before her word.', true); setTimeout(() => { say(line('early')); setFace(faceOf('early')); }, 900); finish('early'); return; }
   P.tally.slip++; feel('Over her line, without her word.', true); setTimeout(() => { say(line('slip')); setFace(faceOf('slip')); }, 900); finish('slip');
 }
 function flash() { const f = $('#flash'); f.style.opacity = S.reduced ? '0.4' : '0.85'; setTimeout(() => { f.style.opacity = '0'; }, 380); }
+/* what the session leaves in the body (prototype: the day's state in local storage) */
+function bodyAfter(how) {
+  BODY.roused += WEAR.edge * G.tally.edges + WEAR.dashed * G.tally.dashed + (how === 'denied' ? WEAR.notToday : 0) + (how === 'withheld' ? WEAR.dashed : 0);
+  if (how === 'released') { BODY.since = 0; BODY.roused *= WEAR.release; }
+  else if (how === 'ruined') { BODY.since = 0; BODY.roused = BODY.roused * WEAR.ruinKeep + WEAR.ruined; }
+  else if (how === 'slip' || how === 'early') { BODY.since = 0; BODY.roused *= WEAR.slipKeep; }
+  BODY.roused = clamp(BODY.roused, 0, 0.8); saveBody(); bodyPanel();
+}
 function finish(how) {
-  if (G.phase !== 'loop') return; G.phase = 'done'; G.how = how; G.speed = 0; G.L = Math.min(G.L, 0.95);
+  if (G.phase !== 'loop') return; G.phase = 'done'; G.how = how; if (how !== 'stop') bodyAfter(how); G.speed = 0; G.L = Math.min(G.L, 0.95);
   $('#stopPill').style.display = 'none'; $('#askPill').style.display = 'none';
   setTimeout(summary, how === 'stop' ? 1200 : 3600);
 }
@@ -492,7 +555,7 @@ function frame(now) {
   $('#barLine').style.bottom = `${(LINE * bh).toFixed(1)}px`; $('#barLabel').style.bottom = `${(LINE * bh - 11).toFixed(1)}px`; $('#barLabel').style.top = 'auto';
   $('#barZone').style.bottom = `${(ZONE * bh).toFixed(1)}px`; $('#barZone').style.height = `${((LINE - ZONE) * bh).toFixed(1)}px`;
   $('#bar').style.boxShadow = G && G.window ? '0 0 22px var(--her)' : '0 0 14px rgba(0,0,0,.6)';
-  if (G) { const airMax = BREATH.max * (1 + 0.1 * S.comp); $('#airFill').style.width = `${(100 * G.air / airMax).toFixed(1)}%`; $('#airFill').style.opacity = G.breathing ? '1' : '0.5'; }
+  if (G) { const airMax = BREATH.max * (1 + 0.1 * S.comp) * G.wear.air; $('#airFill').style.width = `${(100 * G.air / airMax).toFixed(1)}%`; $('#airFill').style.opacity = G.breathing ? '1' : '0.5'; }
   $('#askPill').style.opacity = G && G.phase === 'loop' && G.L >= ASK_FROM && !G.count && !G.window ? '1' : '0.35';
   // her hand (a warm glow pulsing with her strokes) and the attention
   cx.clearRect(0, 0, W, H);
@@ -511,7 +574,7 @@ function frame(now) {
   ga.addColorStop(0, `rgba(${col},0)`); ga.addColorStop(0.55, `rgba(${col},.12)`); ga.addColorStop(1, `rgba(${col},0)`);
   cx.fillStyle = ga; cx.beginPath(); cx.arc(ATT.x, ATT.y, rr * 1.8, 0, Math.PI * 2); cx.fill();
   cx.strokeStyle = `rgba(${col},.45)`; cx.lineWidth = 1.3; cx.beginPath(); cx.arc(ATT.x, ATT.y, rr, 0, Math.PI * 2); cx.stroke();
-  if (G && G.breathing && !G.breathLock) { const airMax = BREATH.max * (1 + 0.1 * S.comp); cx.strokeStyle = 'rgba(170,205,255,.75)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(ATT.x, ATT.y, 34, -Math.PI / 2, -Math.PI / 2 + (G.air / airMax) * Math.PI * 2); cx.stroke(); }
+  if (G && G.breathing && !G.breathLock) { const airMax = BREATH.max * (1 + 0.1 * S.comp) * G.wear.air; cx.strokeStyle = 'rgba(170,205,255,.75)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(ATT.x, ATT.y, 34, -Math.PI / 2, -Math.PI / 2 + (G.air / airMax) * Math.PI * 2); cx.stroke(); }
   stats();
 }
 
@@ -546,11 +609,14 @@ function digest() {
   const parts = [];
   const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'], num = (n) => NUM[n] ?? String(n);
   parts.push(t.edges ? `She kept the commander under her rule of permission and held the commander at the edge ${t.edges === 1 ? 'once' : `${num(t.edges)} times`} (she wanted ${num(G.want)}).` : `She kept the commander under her rule of permission; she wanted ${num(G.want)} edges, and the commander did not hold through one.`);
-  const END = { released: `${G.grantedBy === 'asked' ? 'The commander asked, she said yes' : 'At the end she gave her word'}, and the commander went over on her "now".`,
+  if (G.since >= 2 || G.wearAt >= 0.15) parts.unshift(`It had been ${G.since === 1 ? 'a day' : `${G.since} days`} since her last word; the body came to it ${G.wear.word}.`);
+  const END = { ruined: 'She gave her word and took her hand away on it: the commander went over with nothing to show for it.', withheld: 'She gave her word and took her hand away on it; the commander did not go over.', released: `${G.grantedBy === 'asked' ? 'The commander asked, she said yes' : 'At the end she gave her word'}, and the commander went over on her "now".`,
     early: 'She gave her word, and the commander went over before her "now".', missed: 'She gave her word, and the commander did not go over in time; the chance passed.',
     slip: 'The commander went over her line without her word.', denied: 'She ended it without a release.', stop: 'The commander used the stop word.' };
   parts.push(END[how] ?? '');
-  if (t.asks) parts.push(`The commander asked her ${t.asks === 1 ? 'once' : `${t.asks} times`} (${t.answers.join(', ')}).`);
+  const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`), cap = (x) => x[0].toUpperCase() + x.slice(1);
+  if (t.dashed) parts.push(`${cap(times(t.dashed))} she said yes, counted, and stopped on "one".`);
+  if (t.asks) parts.push(`The commander asked her ${times(t.asks)} (${t.answers.join(', ')}).`);
   if (t.lookFaults) parts.push(`She told the commander to look at her and the commander looked away ${t.lookFaults === 1 ? 'once' : `${t.lookFaults} times`}.`);
   // against her expectation: where she expected the commander to give, by style and composure
   const expect = { cruel: 1, vindictive: 1.5, playful: 2.5, possessive: 3, obsessive: 3, regal: 3, neutral: 3, cold: 3, clinical: 3, drill: 3.5, ritual: 3, affectionate: 2.5 }[S.style] + 0.4 * S.comp;
@@ -558,7 +624,8 @@ function digest() {
   const vs = how === 'stop' ? null : how === 'slip' && t.edges < 1 && !BREAKERS.includes(S.style) ? 'a failure' : held >= expect + 1.5 ? 'better than she expected' : held <= expect - 1.5 ? 'worse than she expected' : 'about as she expected';
   if (vs) parts.push(vs === 'a failure' ? 'For her it was a failure.' : `For her it went ${vs}.`);
   const failed = how === 'slip' || how === 'early';
-  if (how !== 'stop') parts.push(BREAKERS.includes(S.style)
+  const teased = how === 'ruined' || how === 'withheld' || t.dashed > 0;
+  if (how !== 'stop') parts.push(teased && ['regal', 'cruel', 'vindictive', 'playful', 'possessive'].includes(S.style) && !failed ? `She meant it ${AIM[S.style]}, and she gave hope and took it back: she has what she wanted.` : BREAKERS.includes(S.style)
     ? (failed ? `She meant it ${AIM[S.style]}, and she has it: she is satisfied.` : `She meant it ${AIM[S.style]}, and the commander held: she will push harder next time.`)
     : `Her aim was ${AIM[S.style]}${failed ? ', and the commander broke it' : t.lowTime > G.t * 0.5 ? ', and the commander was seldom close enough for her' : ', and she has it'}.`);
   // notable things she perceived (an unnoticed thing is never one)
@@ -567,6 +634,9 @@ function digest() {
   if (how === 'early') notes.push([0.8, 'the commander not waiting for her "now"']);
   if (how === 'missed') notes.push([0.6, 'the commander letting her word pass']);
   if (how === 'released') notes.push([0.6, 'the commander going over exactly on her word']);
+  if (t.dashed) notes.push([0.7, 'the yes she took back']);
+  if (how === 'ruined') notes.push([0.8, 'the ruined end']);
+  if (G.wear.at >= 0.6) notes.push([0.65, `how little it takes now, after ${G.since} days`]);
   if (t.lookFaults) notes.push([Math.min(1, 0.45 * ck), 'the commander looking away when told to look at her']);
   if (t.edges >= G.want && how !== 'slip') notes.push([0.55, `${num(t.edges)} edges held`]);
   if (t.asks >= 3) notes.push([0.45, 'how often the commander asked']);
@@ -590,7 +660,8 @@ function summary() {
   $('#sumWords').textContent = d.her; $('#sumYou').textContent = d.you;
   $('#sumFacts').textContent = [`style ${S.style} · tempo ${S.manner.tempo} · intensity ${S.manner.intensity} · warmth ${S.manner.warmth} · composure ${S.comp} · tolerance ${S.tol}`,
     `${G.t.toFixed(0)} s · ended: ${G.how} · edges ${t.edges} / she wanted ${G.want} · highest ${t.highest.toFixed(2)}`,
-    `asks ${t.asks}: ${t.answers.join(', ') || '—'} · gasps ${t.gasps} · looks ${t.looks} (faults ${t.lookFaults})`].join('\n');
+    `asks ${t.asks}: ${t.answers.join(', ') || '—'} · gasps ${t.gasps} · looks ${t.looks} (faults ${t.lookFaults}) · dashed ${t.dashed} · ruined ${t.ruined} · withheld ${t.withheld}`,
+    `the body came in ${G.wear.word} (since ${G.since} d, wear ${G.wearAt.toFixed(2)}); now: day ${BODY.day}, since ${BODY.since}, roused ${BODY.roused.toFixed(2)} → ${wearStep().word}`].join('\n');
   $('#summary').style.display = 'block';
 }
 function stats() {
@@ -609,6 +680,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'a' || e.key === 'A') { ask(); return; }
   if (e.key === 'h' || e.key === 'H') $('#panel').classList.toggle('hidden');
   if ((e.key === 'b' || e.key === 'B') && (!G || G.phase === 'done')) begin();
+  if ((e.key === 'n' || e.key === 'N') && (!G || G.phase === 'done')) nextDay();
 });
 addEventListener('keyup', (e) => { if (e.key === ' ' && G) { G.breathing = false; if (G.breathLock) G.breathLock = false; } });
 function opts(host, items, get, set) { host.replaceChildren(); for (const it of items) { const b = document.createElement('button'); b.className = 'opt' + (get() === it ? ' on' : ''); b.textContent = it; b.onclick = () => { set(it); opts(host, items, get, set); }; host.appendChild(b); } }
@@ -633,6 +705,18 @@ $('#stopBtn').onclick = () => { if (G && G.phase === 'loop') finish('stop'); }; 
 $('#askPill').onclick = () => ask();
 $('#again').onclick = () => { $('#summary').style.display = 'none'; begin(); };
 $('#go').onclick = async () => { audioInit(); if (A.ctx.state === 'suspended') await A.ctx.resume(); $('#start').style.display = 'none'; loadSamples(); begin(); };
+/* the body across days (prototype only) */
+function bodyPanel() {
+  $('#dayV').textContent = String(BODY.day); $('#since').value = String(BODY.since); $('#sinceV').textContent = String(BODY.since);
+  $('#roused').value = String(BODY.roused); $('#rousedV').textContent = BODY.roused.toFixed(2);
+  const st = wearStep(); $('#wearNote').textContent = `the body: ${st.word} (wear ${wearOf().toFixed(2)}): the climb ×${st.climb}, momentum ×${st.tau}, starts at ${st.start}, the breath ×${st.air}. A day: since + 1, roused − ${Math.round(WEAR.decay * 100)} %.`;
+}
+function nextDay() { BODY.day += 1; BODY.since += 1; BODY.roused = Math.max(0, BODY.roused * (1 - WEAR.decay)); saveBody(); bodyPanel(); }
+$('#nextDay').onclick = nextDay;
+$('#resetBody').onclick = () => { BODY.day = 1; BODY.since = 0; BODY.roused = 0; saveBody(); bodyPanel(); };
+$('#since').oninput = () => { BODY.since = Number($('#since').value); saveBody(); bodyPanel(); };
+$('#roused').oninput = () => { BODY.roused = Number($('#roused').value); saveBody(); bodyPanel(); };
+bodyPanel();
 setFace('neutral'); requestAnimationFrame(frame);
 /* test hooks (prototype only) */
 window.__S = S; window.__G = () => G; window.__M = MOUSE; window.__begin = () => begin();
