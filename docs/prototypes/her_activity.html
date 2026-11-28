@@ -252,6 +252,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
   <div class="note">stillness: the urges and restlessness. weight: the approved weight (footrest) inside the frame: hold Space or the left button, balance with the mouse, Shift or the right button to shift your own weight; her attention, lines, calls and the end come from the frame.</div>
   <h4>patience (the game inside: patience)</h4>
   <label>the wait <select id="patMode"><option value="away" selected>she goes out (her_absence)</option><option value="forgotten">she stays and forgets you (time)</option></select></label>
+  <label>the dynamic (frame) <select id="patFrame"><option value="equal">equal (no dynamic)</option><option value="play">play</option><option value="role" selected>role</option><option value="rule">rule</option></select></label>
   <label>manner tempo <input type="range" id="patTempo" min="-2" max="2" step="1" value="0"><span id="patTempoV">0</span></label>
   <label>her faces <input type="file" id="patFaces" accept="image/*" multiple style="width:170px"></label>
   <div class="note">Nothing happens; do not call her. Thoughts of her come faint and brief: rest the attention on one to hold it (it keeps boredom and doubt down; held too long it turns to doubt). Doubts pull the attention and feed on it; idle thoughts crowd in as boredom grows; the door calms doubt and lets you hear her coming. Boredom at the top: a doze (any key wakes). Doubt at the top: the hand calls her (click the PDA to hang up). S: sit back on your heels / back in place. Her term: ritual and clinical name one; the others never say. Faces: files named by an ST label (approval0001.png …), never desire.</div>
@@ -1099,12 +1100,65 @@ const PAT_LINES = {
 const PAT_FACE = { posture: 'approval', relief: 'disapproval', slack: 'annoyance', asleep: 'amusement', calling: 'annoyance', more: 'amusement', end: 'approval', up: 'anger' };
 const PAT_FACE_STYLE = { affectionate: { posture: 'joy', end: 'caring', asleep: 'caring', relief: 'caring' }, cruel: { posture: 'disappointment', asleep: 'disgust' }, cold: { posture: 'neutral', end: 'neutral', more: 'neutral' }, clinical: { posture: 'neutral', end: 'neutral' } };
 /* the thoughts (placeholders: the engine composes hers from her profile, her things in the room, her words of the day) */
+/* the thoughts, round 3 (author: more of them, coloured by the dynamic's frame and by her style; round 1 read as thinking of a lover).
+   A thought is drawn from her frame's pool or, with a share of `STYLE_SHARE`, from her style's (a hash). They are things seen, heard,
+   quoted or asked: never a named feeling (P15 ruling E), never a pronoun for the commander. Placeholders: the engine composes hers from her
+   profile, her things in the room, her words of the day. */
 const PAT_THOUGHTS = {
-  her: ['her voice: “{order}”', 'the warmth her hand left on your shoulder', 'her scent, still in the room', 'her cup on the desk, half full', 'the way she says “commander”', 'she hums when she reads', 'the crease between her brows when she frowns', 'the sound of her boots on the stairs', 'her handwriting, small and slanting', 'how she laughs when she forgets herself'],
-  turned: ['…how long ago was that?', '…where is she now?', '…she said she wouldn’t be long.', '…who is she laughing with?'],
-  drift: ['the rota for tomorrow.', 'you’re hungry.', 'a crack in the ceiling. like a river.', 'count the floorboards. one. two…', 'the generator hums. it always hums.', 'the report you never filed.', 'what’s for supper.', 'a song you can’t place.'],
-  doubt: ['has she forgotten?', 'she’s with someone else.', 'she’s laughing about this somewhere.', 'what if she isn’t coming back?', 'call her. she wouldn’t mind.', 'nobody knows you’re here.', 'is this a test? are you failing it?', 'it’s been too long.'],
+  her: {
+    equal: ['her laugh at supper, too loud', 'the way she steals the last of the coffee', 'her jacket on the back of the chair', 'her boots by the door, still muddy', 'the scar across her knuckle', 'she hums when she reads', 'her handwriting, small and slanting', 'her scent, still in the room', 'the way she says “commander”, half a joke', 'her cup on the desk, half full'],
+    play: ['her grin when she said “{order}”', 'it’s a game. she plays to win.', 'she’ll want to know if you peeked', 'the bet you lost to her last week', 'she’ll check. she always checks.', 'the way she counts down, slowly, to make it longer', 'her “good”: you have had it twice', 'the rules of the game are hers; so is the score', 'she likes it when you hold out', 'her finger tapping the desk: one, two, wait'],
+    role: ['her voice: “{order}”', 'the spot on the floor she pointed to', 'her chair, turned the way she left it', 'what she will look at first when she opens the door', 'her rule: still means still', 'the last correction she made, on your shoulders', 'her pen, capped, waiting on the desk', 'her name for you, said once, flatly', 'the posture she taught: back straight, hands on the thighs', 'her nod when something is done right'],
+    rule: ['her order is the shape of the hour', 'the floor is where she put you; that is all of it', 'her key on its cord, around her neck', 'everything in here is set the way she wants it', 'her rules on the card by the desk, in her hand', 'she owns this hour; you are only keeping it', 'her step: you would know it among a hundred', 'a word from her and it ends. not before.', 'her signature on your day sheet', 'the leash in her drawer, coiled'],
+  },
+  herStyle: {
+    neutral: ['her plain “good” at the end of a long day', 'she keeps her word. she said she would come back.'],
+    affectionate: ['her hand in your hair, last time', 'she’ll ask if it hurt. she always asks.', 'the blanket she leaves folded at the end of the bunk', 'her “there you are”, soft, every time'],
+    playful: ['she’ll have a joke ready. at your expense.', 'her grin, the one before trouble', 'she’ll pretend she forgot you. maybe she did.', 'her wink at the door'],
+    possessive: ['she says “mine” like a fact', 'nobody else is allowed in here. only her.', 'her mark on your wrist, nearly faded', 'she wants to be the one you wait for. you are.'],
+    cold: ['she barely looked at you when she left', 'her silence is an order too', 'her face will do nothing. it never does.', 'her coat, buttoned to the throat'],
+    cruel: ['she’ll look for the first thing wrong', 'her smile when something gives', 'she said “if I come back”', 'the last time she laughed at you, and why'],
+    clinical: ['her timer, running somewhere', 'she will write the number down', 'her notebook: a column for every wait', 'her pencil, sharpened to a point'],
+    ritual: ['the words to say when she comes back', 'the hour, kept to the minute', 'kneel, hands on thighs, eyes down: as taught', 'the bell she rings to release you'],
+  },
+  turned: {
+    equal: ['…where is she now?', '…who is she laughing with?', '…she said a minute.'],
+    play: ['…what if the game is that she doesn’t come?', '…is she watching somewhere, laughing?', '…what if you already lost?'],
+    role: ['…how long ago was that?', '…did she mean an hour, or longer?', '…she said she wouldn’t be long.'],
+    rule: ['…what if this is the rest of the day?', '…she never said when.', '…what if she meant forever?'],
+  },
+  drift: ['the rota for tomorrow.', 'you’re hungry.', 'a crack in the ceiling. like a river.', 'count the floorboards. one. two…', 'the generator hums. it always hums.', 'the report you never filed.', 'what’s for supper.', 'a song you can’t place.', 'the leaking tap in the washroom.', 'tomorrow’s patrol route.', 'your boots need oil.', 'whose turn is it on the generator?', 'a song from before the Bloom.', 'the bit of the map nobody marks.', 'the smell of the mess hall.', 'a dog barking, somewhere outside.'],
+  doubt: {
+    equal: ['has she forgotten?', 'she’s with someone else.', 'maybe she’s fine without you.', 'she’d have come if it mattered.', 'what if she just went to bed?'],
+    play: ['she’s won already. you just don’t know it.', 'the joke is on you.', 'she’s told the others.', 'what if there is no end to this game?'],
+    role: ['is this a test? are you failing it?', 'did you hear her wrong?', 'call her. she wouldn’t mind.', 'was it “wait here” or “wait outside”?'],
+    rule: ['what if she forgot the order she gave?', 'nobody knows you’re here.', 'what if she isn’t coming back?', 'it’s been too long.'],
+  },
+  doubtStyle: {
+    neutral: ['it’s been too long.'], affectionate: ['what if something happened to her?', 'she’d never leave you this long. would she?'],
+    playful: ['she’s in the corridor. giggling.', 'she’s bored of the game. and of you.'], possessive: ['she’s checking who else you talk to.', 'what if she finds someone else to keep?'],
+    cold: ['she doesn’t think about you at all.', 'out of sight, out of her mind.'], cruel: ['she isn’t coming. that’s the point.', 'she’s telling someone right now.'],
+    clinical: ['she’s measuring how long before you call.', 'you are a number in her notebook.'], ritual: ['did you say the words right?', 'was the hour from when she left, or from the bell?'],
+  },
 };
+const PAT_STYLE_SHARE = 0.4;
+const patFrame = () => $('#patFrame').value;
+/* a thought's text: her frame's pool, or her style's with a share (a hash) */
+function patThought(kind, key) {
+  if (kind === 'drift') return patDeal(PAT_THOUGHTS.drift, key);
+  const frame = { her: PAT_THOUGHTS.her, turned: PAT_THOUGHTS.turned, doubt: PAT_THOUGHTS.doubt }[kind][patFrame()];
+  const own = { her: PAT_THOUGHTS.herStyle, doubt: PAT_THOUGHTS.doubtStyle }[kind]?.[S.style];
+  const pool = own && ph(`share|${key}`) < PAT_STYLE_SHARE ? own : frame;
+  return patDeal(pool, key).replace('{order}', patLines('order'));
+}
+/* a deck per pool: a line does not come back until the pool is used up (the start is a hash, then the next unused one; no draw) */
+const PAT_USED = new Map();
+function patDeal(pool, key) {
+  const used = G?.pat ? (G.pat.used ??= new Map()) : PAT_USED;
+  let u = used.get(pool); if (!u || u.size >= pool.length) { u = new Set(); used.set(pool, u); }
+  let i = Math.floor(ph(key) * pool.length); while (u.has(i)) i = (i + 1) % pool.length;
+  u.add(i); return pool[i];
+}
 const patLines = (kind) => { const own = (PAT_LINES[S.style] ?? PAT_LINES.neutral)[kind]; return own ?? PAT_LINES.neutral[kind]; };
 const patClock = (min) => { const m = Math.floor(min), h = Math.floor(m / 60); return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`; };
 const patTempo = () => Number($('#patTempo').value);
@@ -1154,7 +1208,7 @@ function patSpawn(kind) {
     const a = ph(`hera|${k}`) * Math.PI * 2, d = phr(PAT.her.dist[0], PAT.her.dist[1], `herd|${k}`) * Math.hypot(W, H);
     x = clamp(ATT.x + Math.cos(a) * d, 0.1 * W, 0.82 * W); y = clamp(ATT.y + Math.sin(a) * d * 0.7, 0.12 * H, 0.7 * H);
   } else { x = phr(0.1, 0.82, `${kind}x|${k}`) * W; y = phr(0.14, 0.7, `${kind}y|${k}`) * H; }
-  const text = kind === 'her' ? phpick(PAT_THOUGHTS.her, `hert|${k}`).replace('{order}', patLines('order')) : phpick(PAT_THOUGHTS[kind], `${kind}t|${k}`);
+  const text = patThought(kind, `${kind}t|${k}`);
   const el = document.createElement('div'); el.className = `th ${kind}`; el.textContent = text; $('#thoughts').appendChild(el);
   const w = el.offsetWidth, h = el.offsetHeight; x = clamp(x, 16, W - w - 24);
   el.style.left = `${x}px`; el.style.top = `${y}px`;
@@ -1174,7 +1228,7 @@ function patTake(t) {
 }
 /* held too long, a thought of her turns: the longing becomes a doubt where it stood */
 function patTurn(t) {
-  const P = G.pat; t.kind = 'doubt'; t.taken = false; t.v = 0.45; t.el.className = 'th doubt turned'; t.el.textContent = phpick(PAT_THOUGHTS.turned, `turn|${P.k}|${P.stats.turned}`);
+  const P = G.pat; t.kind = 'doubt'; t.taken = false; t.v = 0.45; t.el.className = 'th doubt turned'; t.el.textContent = patThought('turned', `turn|${P.k}|${P.stats.turned}`);
   t.w = t.el.offsetWidth; P.stats.turned += 1;
 }
 function patPull(pull) {
@@ -1533,7 +1587,7 @@ function patShowDigest() {
   const P = G.pat, d = patDigest();
   $('#sumBody').innerHTML = `<h4>for the scene (what she perceived)</h4><div class="prose">${d.her}</div>
     <h4>only the commander knows</h4><div class="prose">${d.you}</div>
-    <h4>prototype facts</h4><div class="facts">style ${S.style} · ${P.mode} · ${S.view}${S.blind ? ' (blindfold)' : ''} · tempo ${patTempo()}<br>her first return planned at +${patClock(P.ret0)} · moved ${P.stats.movedGoals} · calls ${P.stats.calls} · missed ${P.stats.missed} · hung up ${P.stats.hungUp}<br>thoughts of her caught ${P.stats.taken} · turned ${P.stats.turned} · doubts outlasted ${P.stats.doubtsOutlasted} · flared ${P.stats.doubtsFlared} · idle followed ${P.stats.drifts} · dozes ${P.stats.dozes}<br>seen: ${P.stats.seen.map((x) => `${x.what} at ${x.at}`).join(', ') || '—'} · q ${d.q.toFixed(2)} · her face ${P.face ?? '—'}<br>longest clean wait (this browser): ${patClock(d.best)}</div>`;
+    <h4>prototype facts</h4><div class="facts">style ${S.style} · frame ${patFrame()} · ${P.mode} · ${S.view}${S.blind ? ' (blindfold)' : ''} · tempo ${patTempo()}<br>her first return planned at +${patClock(P.ret0)} · moved ${P.stats.movedGoals} · calls ${P.stats.calls} · missed ${P.stats.missed} · hung up ${P.stats.hungUp}<br>thoughts of her caught ${P.stats.taken} · turned ${P.stats.turned} · doubts outlasted ${P.stats.doubtsOutlasted} · flared ${P.stats.doubtsFlared} · idle followed ${P.stats.drifts} · dozes ${P.stats.dozes}<br>seen: ${P.stats.seen.map((x) => `${x.what} at ${x.at}`).join(', ') || '—'} · q ${d.q.toFixed(2)} · her face ${P.face ?? '—'}<br>longest clean wait (this browser): ${patClock(d.best)}</div>`;
   $('#summary').style.display = 'block';
 }
 /* ================================================================ end of THE PATIENCE */
