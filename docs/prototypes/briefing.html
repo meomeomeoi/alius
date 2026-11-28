@@ -1,0 +1,300 @@
+<!doctype html>
+<!--
+  P16c reference prototype: THE BRIEFING (her mental superiority, the light game; docs/drafts/2026-11-28-debate.md). Round 1 (2026-11-28).
+  She reads a sequence once, one item at a time, in her hand (call signs with grid squares, a duty roster, a code phrase); the commander
+  assembles it from tiles among decoys (memory, not typing); then she recites it herself, bored and flawless while her span holds (she goes
+  second: had she gone first, the commander could copy her). Each round is one longer; a round where one misses and the other does not
+  decides; regal and cruel may make it "backwards". Her span by her intellect; the commander's time to read each item by insight, the decoys
+  fewer by cunning; her chatter while she reads by her voice. No rng in the game: every pick is a hash of the run.
+    npm run proto -- briefing [--sprite <png|webp|svg>]
+  Copied: her hand's letter-by-letter writing (debate.html round 2), her two face layers (foot_care.html), the sound kit (slap.html).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alius · briefing · prototype</title>
+<style>
+@font-face { font-family: "Caveat"; src: url("%%ASSET:fonts/hand-caveat-400.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 300; src: url("%%ASSET:fonts/inter-300.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url("%%ASSET:fonts/inter-400.woff2%%") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("%%ASSET:fonts/ibm-plex-mono-400.woff2%%") format("woff2"); }
+:root { --her: #e7b5ff; --cmd: #3b97ff; --glass: rgba(14, 12, 20, 0.62); --line: rgba(255, 255, 255, 0.12); --ink: #ece8f2; --dim: rgba(236, 232, 242, 0.55); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink); font-family: Inter, system-ui, sans-serif; font-weight: 300; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+#world { position: absolute; inset: -4%; }
+#backdrop { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(5px) brightness(.5); }
+.her { position: absolute; left: 0; top: 0; user-select: none; -webkit-user-drag: none; transition-property: opacity; transition-timing-function: ease; }
+#vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 45% 50%, transparent 45%, rgba(0,0,0,.78) 100%); }
+/* the item she reads: large, in her hand, at the centre-right */
+#item { position: absolute; left: 62vw; top: 30vh; transform: translateX(-50%); font: 84px Caveat, cursive; color: var(--her); white-space: nowrap; pointer-events: none;
+  text-shadow: 0 0 3px rgba(0,0,0,.9), 0 0 22px rgba(0,0,0,.85); opacity: 0; transition: opacity .18s; }
+#item.on { opacity: 1; }
+#count { position: absolute; left: 62vw; top: calc(30vh + 100px); transform: translateX(-50%); display: flex; gap: 8px; }
+#count i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.12); }
+#count i.done { background: var(--her); box-shadow: 0 0 8px color-mix(in srgb, var(--her) 70%, transparent); }
+/* her hand: letter by letter (debate.html's) */
+#hand { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.her-line { position: absolute; left: 57vw; transform: translateX(-50%); width: min(640px, 40vw); text-align: center; font: 36px Caveat, cursive; color: var(--her); line-height: 1.05;
+  text-shadow: 0 0 2px rgba(0,0,0,.9), 0 0 14px rgba(0,0,0,.85); transition: opacity .6s; }
+.her-line.gone { opacity: 0; }
+.her-line .ch { opacity: 0; animation: chIn 90ms ease-out forwards; animation-delay: var(--d); }
+@keyframes chIn { from { opacity: 0; filter: blur(1.5px); } to { opacity: 1; filter: none; } }
+body.reduced .her-line .ch { animation: none; opacity: 1; }
+/* the commander's answer: the row of slots and the tiles */
+#answer { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: none; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(1100px, 80vw); }
+#answer .slot { min-width: 118px; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px dashed rgba(255,255,255,.22); display: flex; align-items: center; justify-content: center;
+  font: 15px "IBM Plex Mono", monospace; color: #dfe9ff; background: rgba(14,12,20,.45); }
+#answer .slot.filled { border-style: solid; border-color: color-mix(in srgb, var(--cmd) 60%, transparent); background: color-mix(in srgb, var(--cmd) 14%, rgba(14,12,20,.7)); }
+#answer .slot.right { border-color: rgba(140,230,160,.8); } #answer .slot.wrong { border-color: rgba(255,120,120,.9); background: rgba(120,20,20,.35); }
+#answer .slot .n { position: absolute; margin: -36px 0 0 -100px; font-size: 9px; color: var(--dim); }
+#tiles { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: none; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(1100px, 80vw); }
+#tiles .tile { padding: 10px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--cmd) 45%, transparent); background: rgba(14,12,20,.78); backdrop-filter: blur(8px);
+  font: 15px "IBM Plex Mono", monospace; color: var(--ink); cursor: pointer; transition: transform .12s, opacity .2s, background .2s; user-select: none; }
+#tiles .tile:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--cmd) 22%, rgba(14,12,20,.8)); }
+#tiles .tile.used { opacity: .25; pointer-events: none; }
+#prompt { position: absolute; left: 50%; bottom: 206px; transform: translateX(-50%); font: 11px "IBM Plex Mono", monospace; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
+#clock { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); height: 4px; width: min(1100px, 80vw); border-radius: 2px; overflow: hidden; background: rgba(255,255,255,.06); }
+#clock i { display: block; height: 100%; width: 100%; background: color-mix(in srgb, var(--cmd) 70%, #fff); transform-origin: left; transform: scaleX(0); }
+/* the rounds so far */
+#rounds { position: absolute; right: 2.2vw; top: 7vh; width: 240px; padding: 12px 14px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); font: 12px "IBM Plex Mono", monospace; display: none; }
+#rounds h5 { margin: 0 0 8px; font-size: 10px; letter-spacing: .16em; color: var(--dim); font-weight: 400; }
+#rounds .r { display: grid; grid-template-columns: 60px 1fr 1fr; gap: 6px; padding: 3px 0; }
+#rounds .r .rh { color: var(--her); } #rounds .r .ry { color: #bcd6ff; }
+#reply { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%); width: min(980px, 58vw); font-size: 18px; line-height: 1.5; text-align: center; text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 18px rgba(0,0,0,.7); }
+#reply .act { font-style: italic; color: var(--dim); }
+/* ---------- prototype only ---------- */
+#panel { position: fixed; top: 14px; left: 14px; width: 320px; max-height: 72vh; overflow: auto; padding: 14px 16px; border-radius: 14px; z-index: 50; background: rgba(10, 10, 14, .9); border: 1px solid var(--line); font: 12px "IBM Plex Mono", monospace; color: #cfcbe0; }
+#panel.hidden { display: none; }
+#panel h4 { margin: 12px 0 6px; font-weight: 400; color: #8d88a6; font-variant: small-caps; letter-spacing: .08em; }
+#panel h4:first-child { margin-top: 0; }
+#panel .row { display: flex; flex-wrap: wrap; gap: 4px; }
+#panel button.opt { padding: 4px 8px; border-radius: 10px; border: 1px solid #3a3650; background: #17151f; color: #cfcbe0; font: 12px "IBM Plex Mono", monospace; cursor: pointer; }
+#panel button.opt.on { background: #3b3360; border-color: #8a7fd0; color: #fff; }
+#panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#panel input[type=range] { flex: 1; }
+#panel select { background: #17151f; color: #cfcbe0; border: 1px solid #3a3650; font: 12px "IBM Plex Mono", monospace; }
+#panel .note { color: #77738c; line-height: 1.45; margin-top: 8px; }
+#start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 60; background: rgba(0,0,0,.4); }
+#start .box { width: 620px; padding: 26px 30px; border-radius: 18px; background: rgba(12, 11, 18, .9); border: 1px solid var(--line); line-height: 1.6; font-size: 15px; }
+#start .box h2 { margin: 0 0 8px; font: 15px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .12em; color: #a9a3c7; }
+.btn { display: inline-block; margin-top: 12px; padding: 9px 18px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); font: 14px Inter, sans-serif; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world"><div id="backdrop"></div><img id="her" class="her" alt="" draggable="false"><img id="her2" class="her" alt="" draggable="false" style="opacity:0"></div>
+  <div id="vig"></div>
+  <div id="item"></div><div id="count"></div>
+  <div id="hand"></div>
+  <div id="rounds"><h5>THE BRIEFING</h5><div id="roundList"></div></div>
+  <div id="reply"></div>
+  <div id="prompt"></div>
+  <div id="answer"></div>
+  <div id="tiles"></div>
+  <div id="clock"><i></i></div>
+</div>
+<div id="panel">
+  <h4>the briefing</h4>
+  <div class="row"><button class="opt" id="beginBtn">begin (B)</button></div>
+  <label>what she reads <select id="kindSel"><option value="callsign">call signs and grid squares</option><option value="roster">a duty roster</option><option value="code">a code phrase</option></select></label>
+  <label>from <input type="range" id="from" min="3" max="7" value="4"><span id="fromV">4</span> items</label>
+  <h4>her</h4>
+  <div class="row" id="styles"></div>
+  <label>intellect <input type="range" id="intel" min="1" max="10" value="9"><span id="intelV">9</span></label>
+  <label>voice (chatter) <input type="range" id="voice" min="-2" max="2" value="0"><span id="voiceV">0</span></label>
+  <h4>the commander</h4>
+  <label>insight <input type="range" id="ins" min="1" max="5" value="3"><span id="insV">3</span></label>
+  <label>cunning <input type="range" id="cun" min="1" max="5" value="3"><span id="cunV">3</span></label>
+  <div class="note" id="note"></div>
+  <h4>her look</h4>
+  <label>sprite <input type="file" id="file" accept="image/*" style="width:170px"></label>
+  <label>faces <input type="file" id="faceFiles" accept="image/*" multiple style="width:170px"></label>
+  <label><input type="checkbox" id="reduced"> reduced motion</label>
+  <div class="note">Click the tiles in order (or type the number on a tile: 1–9, 0 for the tenth); Backspace takes the last one back. H hides this panel.</div>
+</div>
+<div id="start"><div class="box">
+  <h2>the briefing · prototype · round 1</h2>
+  She reads a sequence <b>once</b>, one item at a time. Then you put it back together from the tiles, in order, among a few that were never said. Then she recites it herself. Each round is one longer. The first round where one of you misses and the other does not decides it.
+  <div><span class="btn" id="go">begin</span></div>
+</div></div>
+<script>
+'use strict';
+const ASSETS = { her: '%%SPRITE%%', bg: '%%ASSET:content/core/art/backdrops/loc_quarters_commander.webp%%' };
+const SAMPLE_URLS = { soft1: '%%ASSET:docs/prototypes/assets/ha/soft1.ogg%%', soft2: '%%ASSET:docs/prototypes/assets/ha/soft2.ogg%%', wood1: '%%ASSET:docs/prototypes/assets/ha/wood1.ogg%%', wood2: '%%ASSET:docs/prototypes/assets/ha/wood2.ogg%%', card: '%%ASSET:docs/prototypes/assets/ha/card_place1.ogg%%', page: '%%ASSET:docs/prototypes/assets/ha/page2.ogg%%' };
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+function fnv1a(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+const fmix = (h) => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; }; // balance.html's finaliser
+const hash01 = (k) => fmix(fnv1a(k)) / 4294967296;
+const hpick = (list, k) => list[Math.floor(hash01(k) * list.length)];
+const hint = (a, b, k) => a + Math.floor(hash01(k) * (b - a + 1));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+/* ======================================================================== what she reads (drafts: the engine composes them from the campaign:
+   the squad's names, the base's posts, the regions' call signs) */
+const CALLSIGNS = ['Kestrel', 'Ash', 'Vesper', 'Sable', 'Aurum', 'Cinder', 'Hollow', 'Marrow', 'Lantern', 'Thorn', 'Gale', 'Ridge', 'Drift', 'Garden', 'Quarry', 'Wren'];
+const NAMES = ['Bea', 'Ilse', 'Vela', 'Mara', 'Noor', 'Tess', 'Rook', 'Juno', 'Kit', 'Asha', 'Lene', 'Oda'];
+const POSTS = ['the wall', 'the gate', 'the roof', 'the medbay', 'the garage', 'comms', 'the perimeter', 'the yard', 'the mess', 'the armoury'];
+const WORDS = ['amber', 'low', 'tide', 'seven', 'glass', 'north', 'quiet', 'river', 'iron', 'ember', 'salt', 'hollow', 'black', 'wire', 'moth', 'stone', 'lark', 'veil'];
+/* an item and its near-misses (the decoys are confusable on purpose: the numbers swapped, a post or a word next to it) */
+function itemOf(kind, k) {
+  if (kind === 'callsign') { const a = hint(1, 9, `a|${k}`), b = hint(1, 9, `b|${k}`); return `${hpick(CALLSIGNS, `c|${k}`)} ${a}-${b === a ? (b % 9) + 1 : b}`; }
+  if (kind === 'roster') return `${hpick(NAMES, `n|${k}`)}: ${hpick(POSTS, `p|${k}`)}`;
+  return hpick(WORDS, `w|${k}`);
+}
+function decoyOf(kind, item, k) {
+  if (kind === 'callsign') { const [w, ab] = item.split(' '); const [a, b] = ab.split('-'); const r = hash01(`d|${k}`); return r < 0.4 ? `${w} ${b}-${a}` : r < 0.7 ? `${w} ${a}-${hint(1, 9, `e|${k}`)}` : `${hpick(CALLSIGNS, `f|${k}`)} ${a}-${b}`; }
+  if (kind === 'roster') { const [n] = item.split(':'); return hash01(`d|${k}`) < 0.5 ? `${n}: ${hpick(POSTS, `g|${k}`)}` : `${hpick(NAMES, `h|${k}`)}:${item.split(':')[1]}`; }
+  return hpick(WORDS, `x|${k}`);
+}
+
+/* ======================================================================== the numbers (drafts for TUNING) */
+const SPAN = (intel) => intel + 3;                 // her span on the 1–10 scale (an average person's is about 7)
+const MISS_PER = 0.35;                              // past her span, the chance she misses grows this much an item (a hash)
+const BACK_SPAN = 2;                                // backwards is this much harder for her
+const SHOW_MS = (ins) => 1000 * (1 + 0.1 * (ins - 3)); // how long each item stays, by the commander's insight
+const GAP_MS = 280;
+const DECOYS = (cun) => clamp(8 - cun, 2, 7);      // tiles that were never said, fewer with cunning
+const TIME_MS = (n) => 6000 + 1700 * n;            // to assemble the answer
+const MAX_LEN = 15;
+/* her ways: chatter while she reads (lines between items), backwards (from round 3, a hashed share), her lines */
+const STYLE = {
+  regal: { back: 0.45, start: 'Listen. I will say it once. Try to keep up.', chatter: ['Are you listening, or admiring?', 'Eyes on me. Not on the numbers.', 'Keep up.'], yourTurn: 'Your turn first. Then I\'ll show you how it\'s done.', back_: 'Now backwards. Since that was so easy for you.',
+    herOk: ['Naturally.', 'Was that difficult?'], herMiss: ['…I said it as I meant it.'], youOk: ['Adequate.', 'Mm.'], youMiss: ['No. Not even close.'],
+    win: 'You see? I hold more in my head than you hold in your hands.', lose: 'You were lucky. I was bored.', draw: 'Enough. We are both tired of your face.' },
+  cruel: { back: 0.55, start: 'Once. If you miss it, that\'s on you.', chatter: ['Faster.', 'You\'re already lost, aren\'t you?', 'Tick, tock.'], yourTurn: 'Go on. Embarrass yourself first.', back_: 'Backwards. Let\'s see you sweat.',
+    herOk: ['Easy.'], herMiss: ['…Whatever.'], youOk: ['Hm.'], youMiss: ['Ha. Pathetic.'], win: 'Your head is as empty as it looks.', lose: '…Don\'t get used to it.', draw: 'Boring. We\'re done.' },
+  playful: { back: 0.3, start: 'Memory game~ ready?', chatter: ['Don\'t blink~', 'Ooh, this one\'s tricky.'], yourTurn: 'You first~', back_: 'Twist! Backwards~',
+    herOk: ['Ta-da.'], herMiss: ['Oops~ hehe.'], youOk: ['Nice!'], youMiss: ['Aww, so close~'], win: 'I win~ again?', lose: 'Okay, okay, you got me.', draw: 'Tie! Rematch later~' },
+  ritual: { back: 0, start: 'The briefing. Once, as procedure demands.', chatter: [], yourTurn: 'Recite.', back_: '',
+    herOk: ['Correct.'], herMiss: ['An error. Noted.'], youOk: ['Correct.'], youMiss: ['Incorrect.'], win: 'The procedure was mine to keep.', lose: 'The procedure was yours. Well kept.', draw: 'Concluded.' },
+  neutral: { back: 0, start: 'Ready? Once only.', chatter: ['Next.'], yourTurn: 'Your turn.', back_: '',
+    herOk: ['Got it.'], herMiss: ['Oh. Missed one.'], youOk: ['Good.'], youMiss: ['Not quite.'], win: 'My round.', lose: 'Your round. Well done.', draw: 'Call it even.' },
+};
+const FACE = { read: 'neutral', bored: 'neutral', herOk: 'pride', herMiss: 'annoyance', youOk: 'surprise', youMiss: 'amusement', win: 'pride', lose: 'annoyance' };
+
+/* ======================================================================== settings and audio */
+const S = { kind: 'callsign', from: 4, style: 'regal', intel: 9, voice: 0, ins: 3, cun: 3, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+const ST = () => STYLE[S.style];
+const A = { ctx: null, buf: {} };
+function audioInit() { if (A.ctx) return; A.ctx = new (window.AudioContext || window.webkitAudioContext)(); A.master = A.ctx.createGain(); A.master.gain.value = 0.7; A.master.connect(A.ctx.destination); }
+async function loadSamples() { await Promise.all(Object.entries(SAMPLE_URLS).map(async ([k, u]) => { try { const r = await fetch(u); A.buf[k] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) {} })); }
+function play(id, { g = 0.4, rate = 1 } = {}) { if (!A.ctx || !A.buf[id]) return; const s = A.ctx.createBufferSource(); s.buffer = A.buf[id]; s.playbackRate.value = rate; const gn = A.ctx.createGain(); gn.gain.value = g; s.connect(gn); gn.connect(A.master); s.start(); }
+function tone(f, d = 0.25, g = 0.05) { if (!A.ctx) return; const o = A.ctx.createOscillator(); o.frequency.value = f; const gn = A.ctx.createGain(); const t = A.ctx.currentTime; gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(gn); gn.connect(A.master); o.start(t); o.stop(t + d + 0.05); }
+
+/* ======================================================================== the run */
+let G = null;
+const TALLY = JSON.parse(localStorage.getItem('alius.briefing.tally') ?? '{"her":0,"you":0}');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function begin() {
+  audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume(); loadSamples();
+  G = { id: `bf${Date.now() % 1000000}`, len: S.from, round: 0, rows: [], bothMissed: 0, phase: 'run' };
+  $('#hand').replaceChildren(); $('#roundList').replaceChildren(); $('#rounds').style.display = 'block'; narrate('She sits back and folds her hands.');
+  setFace('neutral'); say(ST().start); await wait(2600);
+  while (G.phase === 'run') await round();
+}
+async function round() {
+  G.round += 1; const st = ST(); const k = `${G.id}|${G.round}`;
+  const back = st.back > 0 && G.round >= 3 && hash01(`back|${k}`) < st.back;
+  const seq = []; for (let i = 0; i < G.len; i++) { let it = itemOf(S.kind, `${k}|${i}`), t = 0; while (seq.includes(it) && t < 8) it = itemOf(S.kind, `${k}|${i}|${++t}`); seq.push(it); }
+  // she reads it, once, with her chatter between items by her voice
+  $('#count').replaceChildren(...seq.map(() => document.createElement('i')));
+  setFace(FACE.read);
+  for (let i = 0; i < seq.length; i++) {
+    $('#item').textContent = seq[i]; $('#item').classList.add('on'); play(hpick(['wood1', 'wood2'], `t|${k}|${i}`), { g: 0.18 }); $('#count').children[i].classList.add('done');
+    await wait(SHOW_MS(S.ins)); $('#item').classList.remove('on');
+    const chatter = st.chatter.length && i > 0 && i < seq.length - 1 && hash01(`ch|${k}|${i}`) < 0.12 * (1 + 0.5 * S.voice);
+    if (chatter) { say(hpick(st.chatter, `cl|${k}|${i}`), 0.62); await wait(700); }
+    await wait(GAP_MS);
+  }
+  $('#count').replaceChildren();
+  if (back) { say(st.back_); await wait(2000); }
+  const want = back ? [...seq].reverse() : seq; G.want = want; // (test hook)
+  // the commander first
+  say(st.yourTurn); await wait(900);
+  const mine = await assemble(want, k);
+  const youOk = mine.every((x, i) => x === want[i]) && mine.length === want.length;
+  showTruth(want, mine);
+  await wait(1200);
+  // then her, bored: flawless while her span holds; past it, a miss grows likely (a hash), and backwards is harder for her
+  const span = SPAN(S.intel) - (back ? BACK_SPAN : 0);
+  const herMiss = G.len > span && hash01(`miss|${k}`) < clamp((G.len - span) * MISS_PER, 0, 0.95);
+  const herSaid = [...want]; if (herMiss) { const j = hint(0, want.length - 2, `mj|${k}`); [herSaid[j], herSaid[j + 1]] = [herSaid[j + 1], herSaid[j]]; }
+  say(herSaid.join(' · '), 0.62, 14); setFace(herMiss ? FACE.herMiss : FACE.bored);
+  await wait(Math.min(8000, herSaid.join(' · ').length * 14 + 1400));
+  say(hpick(herMiss ? st.herMiss : st.herOk, `ho|${k}`), 0.62); setFace(herMiss ? FACE.herMiss : FACE.herOk);
+  G.rows.push({ len: G.len, back, her: !herMiss, you: youOk }); drawRounds();
+  await wait(1800);
+  $('#answer').style.display = 'none'; $('#tiles').style.display = 'none'; $('#prompt').textContent = '';
+  if (youOk !== !herMiss) return finish(youOk ? 'you' : 'her');
+  if (!youOk && herMiss) { G.bothMissed += 1; if (G.bothMissed >= 2) return finish('draw'); say('Again. The same length.'); await wait(1600); return; }
+  if (youOk) { say(hpick(st.youOk, `yo|${k}`), 0.62); await wait(1200); }
+  G.bothMissed = 0; G.len = Math.min(MAX_LEN, G.len + 1);
+  if (G.len >= MAX_LEN) return finish('draw');
+}
+/* the commander assembles the sequence from tiles: the items and a few decoys, in a hashed order */
+function assemble(want, k) {
+  return new Promise((resolve) => {
+    const decoys = []; for (let i = 0; decoys.length < DECOYS(S.cun) && i < 40; i++) { const d = decoyOf(S.kind, want[i % want.length], `${k}|dc${i}`); if (!want.includes(d) && !decoys.includes(d)) decoys.push(d); }
+    const all = [...want, ...decoys].map((t, i) => ({ t, h: hash01(`ord|${k}|${t}|${i}`) })).sort((a, b) => a.h - b.h).map((x) => x.t);
+    const mine = []; const ans = $('#answer'), tiles = $('#tiles');
+    const drawAns = () => { ans.replaceChildren(...want.map((_, i) => { const s = document.createElement('div'); s.className = 'slot' + (mine[i] ? ' filled' : ''); s.textContent = mine[i] ?? String(i + 1); return s; })); };
+    tiles.replaceChildren(...all.map((t, i) => { const b = document.createElement('div'); b.className = 'tile'; b.textContent = `${i < 10 ? `${(i + 1) % 10} · ` : ''}${t}`; b.dataset.t = t; b.onclick = () => take(b); return b; }));
+    const take = (b) => { if (G.answering !== true || b.classList.contains('used')) return; mine.push(b.dataset.t); b.classList.add('used'); play('card', { g: 0.2 }); drawAns(); if (mine.length === want.length) done(); };
+    const undo = () => { if (!mine.length) return; const t = mine.pop(); const b = [...tiles.children].find((x) => x.dataset.t === t && x.classList.contains('used')); if (b) b.classList.remove('used'); drawAns(); };
+    const keyer = (e) => { if (/^[0-9]$/.test(e.key)) { const i = (Number(e.key) + 9) % 10; if (tiles.children[i]) take(tiles.children[i]); } else if (e.key === 'Backspace') { e.preventDefault(); undo(); } };
+    let timer = null; const ms = TIME_MS(want.length); G.answerEnds = performance.now() + ms; G.answerMs = ms;
+    const done = () => { if (G.answering !== true) return; G.answering = false; clearTimeout(timer); removeEventListener('keydown', keyer); resolve(mine); };
+    G.answering = true; drawAns(); ans.style.display = 'flex'; tiles.style.display = 'flex'; $('#prompt').textContent = 'put it back together, in order';
+    addEventListener('keydown', keyer); timer = setTimeout(done, ms);
+  });
+}
+function showTruth(want, mine) { const ans = $('#answer'); ans.replaceChildren(...want.map((w, i) => { const s = document.createElement('div'); s.className = 'slot filled ' + (mine[i] === w ? 'right' : 'wrong'); s.textContent = mine[i] === w ? w : `${mine[i] ?? '—'} → ${w}`; return s; })); tone(mine.every((x, i) => x === want[i]) && mine.length === want.length ? 880 : 220, 0.3, 0.05); }
+function drawRounds() { $('#roundList').replaceChildren(...G.rows.map((r) => { const d = document.createElement('div'); d.className = 'r'; d.innerHTML = `<span>${r.len}${r.back ? ' ↺' : ''}</span><span class="rh">her ${r.her ? '✓' : '✗'}</span><span class="ry">you ${r.you ? '✓' : '✗'}</span>`; return d; })); }
+function finish(who) {
+  G.phase = 'done'; const st = ST();
+  if (who === 'her') { TALLY.her += 1; say(st.win); setFace(FACE.win); narrate(`She held ${G.len}${G.rows.at(-1).back ? ' backwards' : ''}. The commander did not.`); }
+  else if (who === 'you') { TALLY.you += 1; say(st.lose); setFace(FACE.lose); narrate(`The commander held ${G.len}${G.rows.at(-1).back ? ' backwards' : ''}. She did not.`); }
+  else { say(st.draw); narrate('Neither could hold it. A draw.'); }
+  localStorage.setItem('alius.briefing.tally', JSON.stringify(TALLY)); note();
+}
+
+/* ======================================================================== her hand (letter by letter), her face, the narration */
+function say(text, top = 0.16, per = 24) {
+  if (!text) return;
+  const el = document.createElement('div'); el.className = 'her-line'; el.style.top = `${innerHeight * top}px`;
+  [...text].forEach((c, i) => { const sp = document.createElement('span'); sp.className = 'ch'; sp.textContent = c; sp.style.setProperty('--d', `${i * per}ms`); el.append(sp); });
+  for (const c of $('#hand').children) if (c.style.top === el.style.top) c.classList.add('gone');
+  $('#hand').appendChild(el); play('page', { g: 0.06, rate: 1.4 });
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 700); }, text.length * per + 2600);
+}
+function narrate(t) { $('#reply').innerHTML = `<span class="act">${t}</span>`; }
+const LABELS = ['admiration', 'amusement', 'anger', 'annoyance', 'approval', 'caring', 'confusion', 'curiosity', 'desire', 'disappointment', 'disapproval', 'disgust', 'embarrassment', 'excitement', 'fear', 'gratitude', 'grief', 'joy', 'love', 'nervousness', 'neutral', 'optimism', 'pride', 'realization', 'relief', 'remorse', 'sadness', 'surprise'].sort((a, b) => b.length - a.length);
+const faces = {}; let FACEST = { label: null, src: null };
+function setFace(label) { if (label === FACEST.label && FACEST.src) return; FACEST.label = label; const pool = faces[label] ?? faces.neutral, src = pool ? pick(pool) : ASSETS.her; FACEST.src = src; showFace(src); }
+let HER_FRONT = 0; const herLayers = () => [$('#her'), $('#her2')];
+function showFace(src) { const [a, b] = herLayers(), front = HER_FRONT ? b : a, back = HER_FRONT ? a : b; if (front.dataset.src === src) return; const swap = () => { if (back.dataset.src !== src) return; for (const el of [front, back]) el.style.transitionDuration = '300ms'; back.style.opacity = '1'; front.style.opacity = '0'; HER_FRONT = 1 - HER_FRONT; }; back.dataset.src = src; back.onload = swap; back.src = src; if (back.complete && back.naturalWidth) swap(); }
+function placeHer() { for (const her of herLayers()) { if (!her.naturalWidth) continue; const H = innerHeight * 1.05, W = H * her.naturalWidth / her.naturalHeight; her.style.width = `${W}px`; her.style.height = `${H}px`; her.style.left = `${innerWidth * 0.04 + innerWidth * 0.3 - W / 2}px`; her.style.top = `${innerHeight * 0.04 + innerHeight * 1.04 - H}px`; } }
+function frame(now) { requestAnimationFrame(frame); $('#clock i').style.transform = G && G.answering === true ? `scaleX(${clamp((G.answerEnds - now) / G.answerMs, 0, 1)})` : 'scaleX(0)'; }
+
+/* ======================================================================== the panel */
+function opts(host, items, get, set) { host.replaceChildren(); for (const it of items) { const b = document.createElement('button'); b.className = 'opt' + (get() === it ? ' on' : ''); b.textContent = it; b.onclick = () => { set(it); opts(host, items, get, set); }; host.appendChild(b); } }
+opts($('#styles'), Object.keys(STYLE), () => S.style, (v) => { S.style = v; });
+const note = () => { $('#note').textContent = `her span ${SPAN(S.intel)} (backwards ${SPAN(S.intel) - BACK_SPAN}); an average person's is about 7. Each item shows ${(SHOW_MS(S.ins) / 1000).toFixed(1)} s; ${DECOYS(S.cun)} decoys. Her tally across runs: ${TALLY.her} to ${TALLY.you}.`; };
+for (const [id, key] of [['intel', 'intel'], ['voice', 'voice'], ['ins', 'ins'], ['cun', 'cun'], ['from', 'from']]) $(`#${id}`).oninput = () => { S[key] = Number($(`#${id}`).value); $(`#${id}V`).textContent = $(`#${id}`).value; note(); };
+note();
+$('#kindSel').onchange = () => { S.kind = $('#kindSel').value; };
+$('#reduced').checked = S.reduced; $('#reduced').onchange = () => { S.reduced = $('#reduced').checked; document.body.classList.toggle('reduced', S.reduced); };
+$('#file').onchange = () => { const f = $('#file').files[0]; if (f) { ASSETS.her = URL.createObjectURL(f); FACEST = { label: null, src: null }; setFace('neutral'); } };
+$('#faceFiles').onchange = () => { for (const f of $('#faceFiles').files) { const name = f.name.toLowerCase(), label = LABELS.find((l) => name.startsWith(l)); if (label) (faces[label] ??= []).push(URL.createObjectURL(f)); } FACEST = { label: null, src: null }; setFace('neutral'); };
+$('#beginBtn').onclick = () => { if (!G || G.phase === 'done') begin(); };
+addEventListener('keydown', (e) => { if (G?.answering === true) return; if (e.key === 'h' || e.key === 'H') $('#panel').classList.toggle('hidden'); if ((e.key === 'b' || e.key === 'B') && (!G || G.phase === 'done')) begin(); });
+$('#go').onclick = () => { $('#start').style.display = 'none'; begin(); };
+$('#backdrop').style.backgroundImage = `url(${ASSETS.bg})`;
+for (const h of herLayers()) h.addEventListener('load', placeHer); addEventListener('resize', placeHer);
+setFace('neutral'); requestAnimationFrame(frame);
+window.__S = S; window.__G = () => G;
+</script>
+</body>
+</html>
