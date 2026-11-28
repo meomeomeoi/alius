@@ -64,7 +64,7 @@ body.reduced .her-line .ch { animation: none; opacity: 1; }
 #reply { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%); width: min(980px, 58vw); font-size: 18px; line-height: 1.5; text-align: center; text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 18px rgba(0,0,0,.7); }
 #reply .act { font-style: italic; color: var(--dim); }
 /* the end (round 2, author): how soon the commander broke and how far she would have gone, rubbed in; what goes to the model is not shown */
-#reach { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); width: min(760px, 60vw); padding: 16px 20px 18px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); display: none; }
+#reach { position: absolute; left: 50%; bottom: 250px; transform: translateX(-50%); width: min(760px, 60vw); padding: 16px 20px 18px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); display: none; }
 #reach .t { font: 10px "IBM Plex Mono", monospace; letter-spacing: .16em; color: var(--dim); margin-bottom: 12px; }
 #reach .bar { position: relative; height: 26px; border-radius: 6px; background: rgba(255,255,255,.05); }
 #reach .fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 6px; transition: width 1.4s cubic-bezier(.2,.8,.3,1); }
@@ -72,6 +72,10 @@ body.reduced .her-line .ch { animation: none; opacity: 1; }
 #reach .fill.you { background: color-mix(in srgb, var(--cmd) 70%, transparent); height: 10px; top: 8px; }
 #reach .ticks { display: flex; justify-content: space-between; margin-top: 6px; font: 10px "IBM Plex Mono", monospace; color: var(--dim); }
 #reach .legend { margin-top: 10px; font: 12px "IBM Plex Mono", monospace; display: flex; gap: 22px; } #reach .legend .h { color: var(--her); } #reach .legend .y { color: #bcd6ff; }
+/* the digest: what the scene that follows is told (P16c ruling 5), shown in the prototype (round 3, author) */
+#digest { position: absolute; left: 50%; transform: translateX(-50%); bottom: 30px; width: min(760px, 60vw); padding: 14px 18px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); display: none; }
+#digest .t { font: 10px "IBM Plex Mono", monospace; letter-spacing: .16em; color: var(--dim); margin-bottom: 8px; }
+#digest .b { font: 14.5px/1.5 Inter, sans-serif; color: var(--ink); }
 /* ---------- prototype only ---------- */
 #panel { position: fixed; top: 14px; left: 14px; width: 320px; max-height: 72vh; overflow: auto; padding: 14px 16px; border-radius: 14px; z-index: 50; background: rgba(10, 10, 14, .9); border: 1px solid var(--line); font: 12px "IBM Plex Mono", monospace; color: #cfcbe0; }
 #panel.hidden { display: none; }
@@ -102,6 +106,7 @@ body.reduced .her-line .ch { animation: none; opacity: 1; }
   <div id="answer"></div>
   <div id="tiles"></div>
   <div id="clock"><i></i></div>
+  <div id="digest"><div class="t">THE DIGEST · FOR THE SCENE THAT FOLLOWS</div><div class="b"></div></div>
   <div id="reach"><div class="t">HOW FAR</div><div class="bar"><div class="fill her"></div><div class="fill you"></div></div><div class="ticks"></div><div class="legend"></div></div>
 </div>
 <div id="panel">
@@ -200,7 +205,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function begin() {
   audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume(); loadSamples();
   G = { id: `bf${Date.now() % 1000000}`, len: S.from, round: 0, rows: [], bothMissed: 0, phase: 'run' };
-  $('#hand').replaceChildren(); $('#roundList').replaceChildren(); $('#rounds').style.display = 'block'; $('#reach').style.display = 'none'; narrate('She sits back and folds her hands.');
+  $('#hand').replaceChildren(); $('#roundList').replaceChildren(); $('#rounds').style.display = 'block'; $('#reach').style.display = 'none'; $('#digest').style.display = 'none'; narrate('She sits back and folds her hands.');
   setFace('neutral'); say(ST().start); await wait(2600);
   while (G.phase === 'run') await round();
 }
@@ -273,8 +278,37 @@ function finish(who) {
   else if (who === 'you') { TALLY.you += 1; say(st.lose); setFace(FACE.lose); }
   else say(st.draw);
   localStorage.setItem('alius.briefing.tally', JSON.stringify(TALLY)); note();
-  G.digest = `${who === 'her' ? 'She held' : who === 'you' ? 'The commander held' : 'Neither held'} ${G.len}${G.rows.at(-1).back ? ' backwards' : ''}.`; // the digest (for the model; not shown)
+  G.digest = digestOf(who, herReach, youReach); // the digest (P16c ruling 5): shown in the prototype, told to the next reply in the game
+  setTimeout(() => { $('#digest .b').textContent = G.digest; $('#digest').style.display = 'block'; }, 4200);
   setTimeout(() => showReach(herReach, youReach, who), 2400);
+}
+/* the digest in words, never a number she could not know, nor a feeling or a pronoun for the commander (P16c ruling 5): how the commander did
+   against what she expected (the gap of minds), what she meant by it and whether she got it (by style), at most two notable things by weight,
+   and the commander's body afterwards */
+const AIM = { regal: 'to show the commander whose mind is the greater', cruel: 'to show the commander up', playful: 'a game', ritual: 'to keep the procedure', neutral: 'a contest' };
+const KIND_WORD = { callsign: 'call signs and grid squares', roster: 'a duty roster', code: 'a code phrase' };
+function digestOf(who, h, y) {
+  const wits = S.ins + S.cun, expected = 7 + 0.5 * (wits - 6); // where she expects the commander to break, by the commander's wits
+  const vs = who === 'draw' ? 'as she expected' : y >= expected + 1.5 ? 'better than she expected' : y <= expected - 1.5 ? 'worse than she expected' : 'about as she expected';
+  const back = G.rows.some((r) => r.back), last = G.rows.at(-1);
+  const parts = [];
+  parts.push(`She read the commander ${KIND_WORD[S.kind]}, once, and had it said back.`);
+  if (who === 'her') parts.push(`The commander broke ${y ? `after holding ${numWord(y)}` : 'at the very first round'}${last.back ? ', when she turned it backwards' : ''}; she recited every round without effort and could have gone a good deal further.`);
+  else if (who === 'you') parts.push(`The commander held ${numWord(last.len)}${last.back ? ' backwards' : ''} where she slipped.`);
+  else parts.push('Neither of them could hold the last round.');
+  parts.push(`For her it went ${vs}.`);
+  const aim = AIM[S.style] ?? AIM.neutral; const got = who === 'her';
+  parts.push(S.style === 'regal' ? (got ? `She meant it ${aim}, and she has it: she will not let the commander forget it.` : `She meant it ${aim} and it went the other way: she takes it as a slight, not a lesson.`) : `It was ${aim} to her${got ? ', and she won it' : who === 'you' ? ', and she lost it' : ''}.`);
+  // notable things (at most two, by weight): a fast break, the backwards turn, a near thing
+  const notes = [];
+  if (who === 'her' && y <= 5) notes.push([0.8, 'how quickly the commander broke']);
+  if (back) notes.push([0.55, 'the backwards round']);
+  if (who === 'her' && h - y <= 1) notes.push([0.6, 'how close the commander came']);
+  notes.sort((a, b) => b[0] - a[0]);
+  const told = notes.filter(([w], i) => i === 0 ? w >= 0.5 : hash01(`note|${G.id}|${i}`) < w).slice(0, 2).map(([w, t]) => (w > 0.7 ? `she will make a point of ${t}` : `in passing, ${t}`));
+  if (told.length) parts.push(`${told.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()));
+  parts.push(`Afterwards: ${G.rounds >= 7 || G.len >= 9 ? 'the commander rubs the eyes; the head aches' : 'the commander sits back, blinking'}.`);
+  return parts.join(' ');
 }
 function showReach(h, y, who) {
   const max = Math.max(MAX_LEN, h); const R = $('#reach'); R.style.display = 'block';
