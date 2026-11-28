@@ -293,7 +293,8 @@ const AIM = { regal: 'to show the commander whose mind is the greater', cruel: '
 const KIND_WORD = { callsign: 'call signs and grid squares', roster: 'a duty roster', code: 'a code phrase' };
 function digestOf(who, h, y) {
   const wits = S.ins + S.cun, expected = 7 + 0.5 * (wits - 6); // where she expects the commander to break, by the commander's wits
-  const vs = who === 'draw' ? 'as she expected' : y >= expected + 1.5 ? 'better than she expected' : y <= expected - 1.5 ? 'worse than she expected' : 'about as she expected';
+  // a draw is judged the same way: by how far the commander got against where she expected the commander to break
+  const vs = y >= expected + 1.5 ? 'better than she expected' : y <= expected - 1.5 ? 'worse than she expected' : 'about as she expected';
   const back = G.rows.some((r) => r.back), last = G.rows.at(-1);
   const parts = [];
   parts.push(`She read the commander ${KIND_WORD[S.kind]}, once, and had it said back.`);
@@ -302,7 +303,9 @@ function digestOf(who, h, y) {
   else parts.push('Neither of them could hold the last round.');
   parts.push(`For her it went ${vs}.`);
   const aim = AIM[S.style] ?? AIM.neutral; const got = who === 'her';
-  parts.push(S.style === 'regal' ? (got ? `She meant it ${aim}, and she has it: she will not let the commander forget it.` : `She meant it ${aim} and it went the other way: she takes it as a slight, not a lesson.`) : `It was ${aim} to her${got ? ', and she won it' : who === 'you' ? ', and she lost it' : ''}.`);
+  parts.push(S.style === 'regal'
+    ? (got ? `She meant it ${aim}, and she has it: she will not let the commander forget it.` : who === 'draw' ? `She meant it ${aim}, and it ended level: not enough for her, and she knows the commander saw it.` : `She meant it ${aim} and it went the other way: she takes it as a slight, not a lesson.`)
+    : `It was ${aim} to her${got ? ', and she won it' : who === 'you' ? ', and she lost it' : ', and it ended level'}.`);
   // notable things (at most two, by weight): a fast break, the backwards turn, a near thing
   const notes = [];
   if (who === 'her' && y <= 5) notes.push([0.8, 'how quickly the commander broke']);
