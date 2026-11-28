@@ -1,0 +1,641 @@
+<!doctype html>
+<!--
+  P16c reference prototype: THE EDGE (P16b §6.7; P16 §7, `denial` only). Round 1 (2026-11-28), in design with the author.
+  Author's main ruling (A): the skill is to stay close to the edge without going over. Her hand raises the commander's body toward her line
+  in her tempo (pauses, rushes, feints by style); she wants the commander close (too low and she pushes harder; "not close enough" goes in
+  the digest); the commander holds it back with the breath (hold Space, the air runs out) and by keeping the attention off her hand. Near
+  the line the commander may ask (A): her answer by style (yes, on her count / no / not yet / earn it). Over her line without her word is
+  the slip (`denial_broken`). Author: the level is always shown (a thin bar with her line), and the body tells it too.
+  The level is the commander's bodily response (P15 §16.1, ruling E revised: bodily responses are tracked, never a feeling); no text
+  gives the commander a pronoun or a feeling.
+    npm run proto -- edge [--sprite <png|webp|svg>]
+  Copied: the skeleton, her hand, her faces and the sound kit from balance.html; the attention point from her_activity.html; the hash with
+  the finaliser (balance.html). No draw decides anything: her plan is a hash of the run.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alius · the edge · prototype</title>
+<style>
+@font-face { font-family: "Caveat"; src: url("%%ASSET:fonts/hand-caveat-400.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 300; src: url("%%ASSET:fonts/inter-300.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url("%%ASSET:fonts/inter-400.woff2%%") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("%%ASSET:fonts/ibm-plex-mono-400.woff2%%") format("woff2"); }
+:root { --her: #ff9ec7; --hs: 1; --glass: rgba(14, 12, 20, 0.58); --line: rgba(255, 255, 255, 0.12); --ink: #ece8f2; --dim: rgba(236, 232, 242, 0.55); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink); font-family: Inter, system-ui, sans-serif; font-weight: 300; }
+#stage { position: fixed; inset: 0; overflow: hidden; cursor: none; }
+#world { position: absolute; inset: -6%; will-change: transform, filter; }
+#backdrop { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(3px) brightness(.55); }
+.her { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; will-change: transform, filter, opacity; user-select: none; -webkit-user-drag: none; transition-property: opacity; transition-timing-function: ease; }
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 50%, rgba(0,0,0,.72) 100%); }
+#heat { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 70% 62% at 50% 60%, rgba(0,0,0,0) 45%, rgba(120,20,40,.7) 100%); }
+#flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 70%, rgba(255,236,226,.95), rgba(255,190,200,.6) 60%, rgba(255,160,180,.25) 100%); transition: opacity .25s; }
+#hand { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.her-line { position: absolute; font-family: Caveat, cursive; color: var(--her); white-space: nowrap; line-height: 1; font-size: calc(44px * var(--hs));
+  text-shadow: 0 0 2px rgba(0,0,0,.9), 0 0 14px rgba(0,0,0,.85), 0 0 28px rgba(0,0,0,.6); animation: write var(--write, 600ms) steps(var(--steps, 12), end) both; transition: opacity .5s; }
+.her-line.big { font-size: calc(72px * var(--hs)); }
+.her-line.gone { opacity: 0; }
+@keyframes write { from { clip-path: inset(-30% 100% -30% -8%); } to { clip-path: inset(-30% -8% -30% -8%); } }
+#feel { position: absolute; left: 50%; bottom: 30vh; transform: translateX(-50%); width: min(900px, 50vw); text-align: center; pointer-events: none; z-index: 5; }
+#feel div { font: italic 300 19px/1.5 Inter, sans-serif; color: #cfe0ff; text-shadow: 0 1px 3px #000, 0 0 16px rgba(0,0,0,.8); animation: feel 4.2s ease-out both; }
+#feel div.sharp { color: #ffe2b5; }
+@keyframes feel { 0% { opacity: 0; transform: translateY(6px); } 12% { opacity: .95; transform: none; } 70% { opacity: .85; } 100% { opacity: 0; } }
+#reply { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%); width: min(980px, 62vw); font-size: 19px; line-height: 1.5; text-align: center;
+  text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 18px rgba(0,0,0,.7); pointer-events: none; }
+#reply .act { font-style: italic; color: var(--dim); }
+/* the level (author: always shown): a thin glass bar at the left, her line in her accent, the edge she wants shaded */
+#bar { position: absolute; left: 40px; top: 22vh; height: 52vh; width: 12px; border-radius: 6px; z-index: 6; pointer-events: none;
+  background: rgba(10,8,14,.45); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 0 14px rgba(0,0,0,.6); display: none; }
+#barFill { position: absolute; left: 1px; right: 1px; bottom: 1px; border-radius: 5px; height: 0; background: linear-gradient(to top, #6d8fd8 0%, #c98bc4 55%, #ff8a9a 85%, #fff0e6 100%); background-size: 100% 52vh; background-position: bottom; }
+#barZone { position: absolute; left: -4px; right: -4px; border-radius: 3px; background: rgba(255,158,199,.12); border-top: 1px dashed rgba(255,158,199,.35); }
+#barLine { position: absolute; left: -9px; right: -9px; height: 2px; background: var(--her); box-shadow: 0 0 8px var(--her); }
+#barLabel { position: absolute; left: 22px; font: 22px/1 Caveat, cursive; color: var(--her); white-space: nowrap; text-shadow: 0 0 6px #000; transform: translateY(-50%); }
+#air { position: absolute; left: 62px; top: calc(74vh - 4px); width: 90px; height: 4px; border-radius: 2px; background: rgba(170,205,255,.2); z-index: 6; display: none; pointer-events: none; }
+#airFill { height: 100%; border-radius: 2px; background: rgba(170,205,255,.85); width: 100%; }
+#stopPill { position: absolute; right: 36px; bottom: 30px; padding: 7px 14px; border-radius: 18px; font: 11px "IBM Plex Mono", monospace; letter-spacing: .12em;
+  background: rgba(60, 10, 14, .55); border: 1px solid rgba(255, 120, 120, .35); color: #ffd6d6; display: none; cursor: pointer; z-index: 7; }
+#askPill { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 8px 18px; border-radius: 18px; font: 12px "IBM Plex Mono", monospace; letter-spacing: .1em; font-variant: small-caps;
+  background: rgba(20, 26, 44, .55); border: 1px solid rgba(216,228,255,.25); color: #d8e4ff; display: none; cursor: pointer; z-index: 7; transition: opacity .4s; }
+body.reduced .her-line { animation: none; }
+/* ---------- prototype only ---------- */
+.card { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: 600px; padding: 22px 26px; border-radius: 18px; z-index: 30; cursor: auto;
+  background: rgba(12, 11, 18, .92); border: 1px solid var(--line); display: none; max-height: 80vh; overflow: auto; }
+.card h3 { margin: 0 0 10px; font: 13px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .1em; color: var(--dim); }
+.card h4 { margin: 14px 0 6px; font: 12px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .1em; color: #8d88a6; font-weight: 400; }
+.card .facts { font: 13px "IBM Plex Mono", monospace; color: #cfcbe0; line-height: 1.7; white-space: pre-wrap; }
+.card .words { font-size: 15px; line-height: 1.55; }
+.btn { display: inline-block; margin-top: 12px; padding: 9px 18px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); font: 14px Inter, sans-serif; cursor: pointer; }
+#panel { position: fixed; top: 14px; right: 14px; width: 320px; max-height: calc(100vh - 28px); overflow: auto; padding: 14px 16px; border-radius: 14px; z-index: 50;
+  background: rgba(10, 10, 14, .86); border: 1px solid var(--line); font: 12px "IBM Plex Mono", monospace; color: #cfcbe0; cursor: auto; }
+#panel.hidden { display: none; }
+#panel h4 { margin: 12px 0 6px; font-weight: 400; color: #8d88a6; font-variant: small-caps; letter-spacing: .08em; }
+#panel h4:first-child { margin-top: 0; }
+#panel .row { display: flex; flex-wrap: wrap; gap: 4px; }
+#panel button.opt { padding: 4px 8px; border-radius: 10px; border: 1px solid #3a3650; background: #17151f; color: #cfcbe0; font: 12px "IBM Plex Mono", monospace; cursor: pointer; }
+#panel button.opt.on { background: #3b3360; border-color: #8a7fd0; color: #fff; }
+#panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#panel input[type=range] { flex: 1; }
+#panel select { background: #17151f; color: #cfcbe0; border: 1px solid #3a3650; font: 12px "IBM Plex Mono", monospace; }
+#panel .note { color: #77738c; line-height: 1.45; margin-top: 8px; }
+#stats { white-space: pre; color: #a9a4c4; line-height: 1.5; }
+#start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 60; background: rgba(0,0,0,.35); cursor: auto; }
+#start .box { width: 620px; padding: 26px 30px; border-radius: 18px; background: rgba(12, 11, 18, .88); border: 1px solid var(--line); line-height: 1.6; font-size: 15px; }
+#start .box h2 { margin: 0 0 8px; font: 15px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .12em; color: #a9a3c7; }
+#start kbd { font: 12px "IBM Plex Mono", monospace; padding: 1px 6px; border: 1px solid #555; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world">
+    <div id="backdrop"></div>
+    <img id="her" class="her" alt="" draggable="false"><img id="her2" class="her" alt="" draggable="false" style="opacity:0">
+  </div>
+  <div id="heat"></div>
+  <canvas id="fx"></canvas>
+  <div id="vig"></div>
+  <div id="flash"></div>
+  <div id="bar"><div id="barZone"></div><div id="barFill"></div><div id="barLine"></div><div id="barLabel">her line</div></div>
+  <div id="air"><div id="airFill"></div></div>
+  <div id="hand"></div>
+  <div id="feel"></div>
+  <div id="reply"></div>
+  <div id="askPill">ask her · A</div>
+  <div id="stopPill">STOP WORD</div>
+  <div class="card" id="summary"><h3>the digest · for her next reply</h3><div class="words" id="sumWords"></div><h4>only the commander knows</h4><div class="words" id="sumYou"></div><h4>prototype facts</h4><div class="facts" id="sumFacts"></div><span class="btn" id="again">again</span></div>
+</div>
+<div id="panel">
+  <h4>the edge</h4>
+  <div class="row"><button class="opt" id="beginBtn">begin (B)</button><button class="opt" id="stopBtn">stop word (Esc)</button></div>
+  <label>longest session <input type="range" id="len" min="40" max="240" step="10" value="150"><span id="lenV">150</span> s</label>
+  <h4>her style</h4>
+  <div class="row" id="styles"></div>
+  <div class="note" id="styleNote"></div>
+  <h4>her manner (−2 … +2)</h4>
+  <label>tempo <input type="range" id="mTempo" min="-2" max="2" value="0"><span id="mTempoV">0</span></label>
+  <label>intensity <input type="range" id="mInt" min="-2" max="2" value="0"><span id="mIntV">0</span></label>
+  <label>warmth <input type="range" id="mWarm" min="-2" max="2" value="0"><span id="mWarmV">0</span></label>
+  <h4>the commander</h4>
+  <label>composure (craft) <input type="range" id="comp" min="0" max="5" value="0"><span id="compV">0</span></label>
+  <label>tolerance (body) <input type="range" id="tol" min="0" max="5" value="0"><span id="tolV">0</span></label>
+  <h4>her look</h4>
+  <label>sprite <input type="file" id="file" accept="image/*" style="width:170px"></label>
+  <label>faces <input type="file" id="faceFiles" accept="image/*" multiple style="width:170px"></label>
+  <div class="note" id="faceNote">Her expression sprites, matched by the label a file name begins with (approval0001.png, amusement-2.webp); never desire.</div>
+  <label>accent <input type="color" id="accent" value="#ff9ec7"></label>
+  <label>backdrop <select id="bg"></select></label>
+  <h4>view</h4>
+  <label><input type="checkbox" id="sound" checked> sound <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8"></label>
+  <label><input type="checkbox" id="showNum"> show the numbers (prototype only)</label>
+  <label><input type="checkbox" id="reduced"> reduced motion</label>
+  <div id="stats"></div>
+  <div class="note">The bar at the left is the body: her line is where it goes over. Hold <b>Space</b> to breathe through it (the air runs out; run out and the breath catches loudly). The mouse is your attention: on her hand it climbs faster, on her face a little, anywhere else it slows. When she says "look at me", look at her face. <b>A</b>: ask her. Over her line without her word is the slip. H hides this panel.</div>
+</div>
+<div id="start"><div class="box">
+  <h2>the edge · prototype · round 1</h2>
+  She has the commander under her rule of permission. Her hand brings the body up toward <b>her line</b> (the bar at the left) and she wants it close — but over it without her word is the slip.<br>
+  <kbd>Space</kbd> breathe through it (the air runs out). <b>The mouse is your attention</b>: on her hand it climbs, away from it it slows; when she says "look at me", look at her. <kbd>A</kbd> ask her — near the edge. If she says yes, she counts: go over on her "now", not before, not after.<br>
+  <kbd>Esc</kbd> stop word · <kbd>H</kbd> panel.
+  <div><span class="btn" id="go">begin</span></div>
+</div></div>
+<script>
+'use strict';
+const ASSETS = {
+  her: '%%SPRITE%%',
+  bgs: { quarters_2: '%%ASSET:content/core/art/backdrops/quarters_2.webp%%', quarters_1: '%%ASSET:content/core/art/backdrops/quarters_1.webp%%', quarters_dark: '%%ASSET:content/core/art/backdrops/quarters_dark.webp%%' },
+};
+const SAMPLE_URLS = {
+  soft1: '%%ASSET:docs/prototypes/assets/ha/soft1.ogg%%', soft2: '%%ASSET:docs/prototypes/assets/ha/soft2.ogg%%',
+  cloth1: '%%ASSET:docs/prototypes/assets/ha/cloth1.ogg%%', cloth2: '%%ASSET:docs/prototypes/assets/ha/cloth2.ogg%%', cloth3: '%%ASSET:docs/prototypes/assets/ha/cloth3.ogg%%', cloth4: '%%ASSET:docs/prototypes/assets/ha/cloth4.ogg%%',
+  creak1: '%%ASSET:docs/prototypes/assets/ha/creak1.ogg%%', creak2: '%%ASSET:docs/prototypes/assets/ha/creak2.ogg%%',
+  breath: '%%ASSET:docs/prototypes/assets/breath-in-out.mp3%%',
+};
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+function fnv1a(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+/* fnv1a with the finaliser (balance.html): keys that differ in their last character spread */
+const fmix = (h) => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
+const hash01 = (k) => fmix(fnv1a(k)) / 4294967296;
+const hpick = (list, k) => list[Math.floor(hash01(k) * list.length)];
+const hrand = (a, b, k) => a + hash01(k) * (b - a);
+const pick = (a) => a[Math.floor(Math.random() * a.length)]; // sound variety and her lines' placing only
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* ======================================================================== the numbers (drafts for TUNING.craft.edge)
+   L is the body's response, 0 … 1; her line LINE is where it goes over. */
+const LINE = 0.9;                 // her line
+const ZONE = 0.72;                // the edge she wants: from here to her line (an edge counts once L has been here and comes back under FALL)
+const FALL = 0.5;                 // an edge is done when L falls back under this
+const DRIVE = 0.034;              // L added a stroke at her speed 1, attention elsewhere, no breath, level 0
+const SELF = 0.35;                // near the top it feeds itself: × (1 + SELF × L)
+const DECAY = 0.012, DECAY_OFF = 0.065; // L lost a second while she strokes / while her hand is still
+const TAU = 1.1, TAU_BREATH = 0.45;  // the body's momentum: a stroke goes on climbing for a moment after it (s); a held breath damps it
+const ATTN = { hand: 1.35, face: 1.15, away: 0.82 };  // the attention's weight on the climb
+const BREATH = { k: 0.45, max: 5, refill: 0.6, gasp: 0.05 }; // a held breath: the climb × k, for max s (+10 % a composure level), refilled at refill × time; run out: a gasp, L + gasp
+const PER_COMP = 0.06, PER_TOL = 0.05; // the climb − 6 % a composure level, − 5 % a tolerance level
+const COUNT_MS = 900, WINDOW = 3.2;  // her count's step; the window after her "now" (s)
+const LOOK = { hold: 4, grace: 1.2 }; // "look at me": hold the attention on her face this long; a grace to get there
+const ASK_FROM = 0.55;            // asking under this is "already?"
+/* her ways: her stroke's period (s), her target (where she wants L), how long she holds it there (s), how long she lets it fall (s), the
+   share of a rush (a sudden fast stretch) and of a feint (her hand stops a moment and goes on), how many edges she wants, her share of
+   granting at the end, her answer to an asking (yes/no/wait/earn weights), "look at me" (a share a hover), whether she counts aloud, her talk */
+const STYLES = {
+  neutral:      { period: 0.85, target: 0.85, hover: [2, 4], rest: [2, 4], rush: 0.08, feint: 0.05, edges: [3, 4], grant: 0.4,  ask: { yes: 2, no: 1, wait: 2, earn: 1 }, look: 0.15, count: false, talk: 0.5 },
+  affectionate: { period: 1.1,  target: 0.8,  hover: [2, 3], rest: [3, 5], rush: 0,    feint: 0,    edges: [2, 3], grant: 0.75, ask: { yes: 4, no: 0, wait: 2, earn: 1 }, look: 0.25, count: false, talk: 0.6 },
+  playful:      { period: 0.75, target: 0.86, hover: [1, 3], rest: [1, 3], rush: 0.3,  feint: 0.35, edges: [3, 5], grant: 0.45, ask: { yes: 2, no: 1, wait: 2, earn: 3 }, look: 0.2, count: false, talk: 0.7 },
+  possessive:   { period: 0.85, target: 0.86, hover: [3, 5], rest: [2, 3], rush: 0.1,  feint: 0.05, edges: [3, 5], grant: 0.3,  ask: { yes: 1, no: 2, wait: 2, earn: 2 }, look: 0.4, count: false, talk: 0.5 },
+  obsessive:    { period: 0.8,  target: 0.85, hover: [3, 6], rest: [1, 3], rush: 0.1,  feint: 0.1,  edges: [4, 6], grant: 0.3,  ask: { yes: 1, no: 2, wait: 3, earn: 1 }, look: 0.55, count: false, talk: 0.55 },
+  cold:         { period: 0.95, target: 0.85, hover: [2, 4], rest: [2, 4], rush: 0.05, feint: 0,    edges: [3, 4], grant: 0.2,  ask: { yes: 1, no: 3, wait: 1, earn: 0 }, look: 0.1, count: false, talk: 0.1 },
+  cruel:        { period: 0.6,  target: 0.93, hover: [3, 6], rest: [1, 2], rush: 0.35, feint: 0.2,  edges: [4, 6], grant: 0,    ask: { yes: 0, no: 2, wait: 2, earn: 2 }, look: 0.3, count: false, talk: 0.55 },
+  vindictive:   { period: 0.65, target: 0.91, hover: [3, 5], rest: [1, 3], rush: 0.3,  feint: 0.1,  edges: [4, 6], grant: 0.05, ask: { yes: 0, no: 3, wait: 1, earn: 2 }, look: 0.25, count: false, talk: 0.5 },
+  regal:        { period: 1.0,  target: 0.85, hover: [3, 5], rest: [2, 4], rush: 0.05, feint: 0.05, edges: [3, 4], grant: 0.3,  ask: { yes: 2, no: 1, wait: 1, earn: 3 }, look: 0.45, count: false, talk: 0.45, form: true },
+  clinical:     { period: 0.9,  target: 0.85, hover: [4, 4], rest: [3, 3], rush: 0,    feint: 0,    edges: [4, 4], grant: 0.3,  ask: { yes: 1, no: 1, wait: 2, earn: 1 }, look: 0.1, count: false, talk: 0.45, steady: true },
+  ritual:       { period: 1.0,  target: 0.84, hover: [3, 3], rest: [3, 3], rush: 0,    feint: 0,    edges: [3, 3], grant: 0.55, ask: { yes: 2, no: 1, wait: 1, earn: 1 }, look: 0.35, count: true,  talk: 0.4, steady: true },
+  drill:        { period: 0.8,  target: 0.85, hover: [3, 3], rest: [2, 2], rush: 0,    feint: 0,    edges: [5, 5], grant: 0.4,  ask: { yes: 1, no: 2, wait: 1, earn: 2 }, look: 0.2, count: true,  talk: 0.45, steady: true },
+};
+const STYLE_NOTE = {
+  neutral: 'even; stops at the edge, lets it fall, again', affectionate: 'slow, keeps the commander under the line, often says yes', playful: 'rushes and feints; "earn it"',
+  possessive: 'holds the commander at the edge a long while; "look at me"', obsessive: 'long hovers, many edges, watches the face', cold: 'few words; mostly no',
+  cruel: 'quick, aims at the line itself, rushes: she wants the slip; never says yes', vindictive: 'aims high, rushes; almost never yes', regal: 'wants to be asked properly; "earn it"',
+  clinical: 'a metronome; measured holds', ritual: 'counts the edges aloud; three, each the same', drill: 'counts; five edges to standard',
+};
+/* her lines (placeholders: the card voice words them), 2–3 each, dealt without repeats in a run; a style without a kind reads neutral's */
+const LINES = {
+  neutral: { start: ['you don’t go over until I say.', 'my permission. remember.'], close: ['there.', 'close.'], stop: ['stop.', 'and… stop.'], again: ['again.', 'once more.'], kept: ['good.', 'good. you held.'],
+    low: ['you’re not even close.', 'come on. closer.'], rush: ['let’s see.'], feint: ['hm.'], gasp: ['there it is.', 'breathe.'], look: ['look at me.', 'eyes on me.'], looked: ['I said look at me.'],
+    already: ['already?', 'not even close and you ask?'], yes: ['yes. on my count.', 'alright. when I say.'], no: ['no.', 'no. hold it.'], wait: ['not yet.', 'not yet. ask me again.'], earn: ['earn it. two more.', 'two more first.'],
+    now: ['now.'], early: ['I didn’t say now.', 'early. that wasn’t yours.'], missed: ['too slow. no.', 'that was your chance.'], slip: ['you went over.', 'without my word.'], released: ['good.', 'there. good.'], endNo: ['not today.', 'that’s all you get.'], endYes: ['alright. now.'] },
+  affectionate: { start: ['shh. I’ve got you. not until I say, okay?'], close: ['there you are.', 'close, love.'], stop: ['easy… stop.', 'breathe. stop.'], again: ['again, slowly.'], kept: ['so good.', 'you held. good.'], low: ['stay with me.'],
+    gasp: ['breathe for me.'], look: ['look at me, love.'], looked: ['eyes on me, sweetheart.'], already: ['already? shh.'], yes: ['yes. with me. on three.', 'yes, love. when I say.'], no: ['not this time. you can.'], wait: ['a little longer.'], earn: ['one more for me?'],
+    now: ['now, love.'], early: ['oh… too soon.'], missed: ['it’s alright. not now, then.'], slip: ['oh… it’s alright.'], released: ['there. so good.'], endNo: ['enough for today. you did so well.'], endYes: ['now. come on.'] },
+  playful: { start: ['don’t you dare~'], close: ['ooh, close~', 'look at you~'], stop: ['aaand stop~', 'nope~'], again: ['again~'], kept: ['stubborn~', 'ha. held.'], low: ['boring~ faster?'], rush: ['surprise~'], feint: ['gotcha~', 'flinched~'],
+    gasp: ['ha. there~'], look: ['look at me~'], looked: ['hey. up here~'], already: ['already? cute.'], yes: ['mmm… yes~ on three.'], no: ['nope~'], wait: ['ask nicer~'], earn: ['earn it~ three more.'], now: ['now~'],
+    early: ['cheater~ that wasn’t yours.'], missed: ['too slow~ gone.'], slip: ['oops~ that’s a punishment.'], released: ['good~'], endNo: ['nope. tomorrow~ maybe.'], endYes: ['fine~ now.'] },
+  possessive: { start: ['this is mine. you go over when I say.'], close: ['mine. right there.'], stop: ['stop. mine.'], again: ['again. for me.'], kept: ['good. you hold for me.'], low: ['closer. I want you close.'],
+    look: ['look at me. only me.'], looked: ['don’t look away from me.'], already: ['you ask when I want you to ask.'], yes: ['yes. because I say so. on three.'], no: ['no. it’s mine.'], wait: ['not yet. I like you like this.'], earn: ['earn it. two more.'],
+    now: ['now. mine.'], early: ['that was mine. you took it.'], missed: ['you didn’t want it? fine.'], slip: ['you took what’s mine.'], released: ['mine.'], endNo: ['not today. you keep it for me.'], endYes: ['now. for me.'] },
+  obsessive: { start: ['I’m watching. every second.'], close: ['there. I see it.'], stop: ['stop. let me look.'], again: ['again. I need to see it again.'], kept: ['you held. you held for me.'], low: ['closer. show me.'],
+    look: ['look at me. at me.'], looked: ['why did you look away?'], already: ['already? why?'], yes: ['yes… on three. look at me.'], no: ['no. I want to watch longer.'], wait: ['not yet. once more.'], earn: ['earn it. again. again.'],
+    now: ['now. look at me.'], early: ['you didn’t wait for me.'], missed: ['you missed it. why?'], slip: ['you went without me.'], released: ['I saw. I saw all of it.'], endNo: ['no. tomorrow. I’ll watch again.'], endYes: ['now. now.'] },
+  cold: { start: ['not until I say.'], close: [''], stop: ['stop.'], again: [''], kept: [''], low: [''], look: ['look.'], looked: ['look.'], already: ['no.'], yes: ['yes. on three.'], no: ['no.'], wait: ['later.'], earn: ['more.'],
+    now: ['now.'], early: ['no.'], missed: ['done.'], slip: ['no.'], released: [''], endNo: ['done.'], endYes: ['now.'] },
+  cruel: { start: ['go over without my word. I dare you.', 'let’s see how long you last.'], close: ['oh, look at that.', 'shaking already.'], stop: ['stop. right there.', 'and nothing.'], again: ['again.', 'and again.'], kept: ['hm. lucky.', 'tch.'],
+    low: ['pathetic. that’s it?'], rush: ['and faster.', 'let’s see you hold this.'], feint: ['flinched.'], gasp: ['gasping. good.'], look: ['look at me while I do this.'], looked: ['look at me.'], already: ['begging already? good.'],
+    yes: ['…no. did you think I’d say yes?'], no: ['no.', 'no. never.'], wait: ['beg properly.'], earn: ['earn it. five more.'], now: ['now.'], early: ['that wasn’t yours.'], missed: ['too slow.'], slip: ['there it is. you’ll pay for that.', 'without my word. good. now I have a reason.'],
+    released: ['…'], endNo: ['not today. not tomorrow either.', 'that’s all. go.'], endYes: ['…no.'] },
+  vindictive: { start: ['you owe me. we start paying now.'], close: ['close. good.'], stop: ['stop.'], again: ['again. you still owe.'], kept: ['one paid.'], low: ['closer. you owe me more than that.'], rush: ['faster. pay up.'],
+    look: ['look at me.'], looked: ['look at me when you pay.'], already: ['already? you haven’t paid.'], yes: ['…fine. on three. this once.'], no: ['no. not paid yet.'], wait: ['later. maybe.'], earn: ['earn it. three more.'],
+    now: ['now.'], early: ['that goes on your account.'], missed: ['too slow. still owed.'], slip: ['that’s on your account now.'], released: ['paid. this time.'], endNo: ['not paid yet. tomorrow.'], endYes: ['now. this once.'] },
+  regal: { start: ['you will not go over without my leave.'], close: ['there. as I wish.'], stop: ['enough. still.'], again: ['again.'], kept: ['acceptable.'], low: ['you disappoint me. closer.'], look: ['look at me.'], looked: ['you will look at me.'],
+    already: ['you will ask when it pleases me.'], yes: ['you may. on my count.'], no: ['no. ask properly.'], wait: ['not yet.'], earn: ['earn it. ask me properly, twice more.'], now: ['now.'], early: ['you forget yourself.'],
+    missed: ['you let my gift pass.'], slip: ['you took what was mine to give.'], released: ['good.'], endNo: ['you have not earned it today.'], endYes: ['you may. now.'] },
+  clinical: { start: ['hold below the line. I’m measuring.'], close: ['threshold approaching.'], stop: ['stop. recovery phase.'], again: ['again.'], kept: ['held. noted.'], low: ['insufficient. increasing.'], look: ['look at me.'], looked: ['eyes. noted.'],
+    already: ['premature request. noted.'], yes: ['granted. on three.'], no: ['denied.'], wait: ['not yet.'], earn: ['two more cycles.'], now: ['now.'], early: ['early. noted.'], missed: ['window missed. noted.'], slip: ['loss of control. noted.'],
+    released: ['noted.'], endNo: ['session over. denied.'], endYes: ['granted. now.'] },
+  ritual: { start: ['three edges. you will count them with me.'], close: ['the edge.'], stop: ['stop.'], again: ['again.'], kept: ['one kept.', 'kept.'], low: ['closer.'], look: ['look at me.'], looked: ['your eyes belong to me now.'],
+    already: ['you ask when the count is done.'], yes: ['granted. on three.'], no: ['no.'], wait: ['the count is not done.'], earn: ['one more, then ask.'], now: ['now.'], early: ['that was not granted.'], missed: ['the moment has passed.'],
+    slip: ['you broke the rite.'], released: ['it is done.'], endNo: ['not today. kept.'], endYes: ['granted. now.'] },
+  drill: { start: ['five edges. to standard. no slips.'], close: ['edge.'], stop: ['stop! hold!'], again: ['again!'], kept: ['one!', 'good. next.'], low: ['closer! move!'], look: ['eyes front. on me.'], looked: ['eyes on me!'],
+    already: ['you ask after five.'], yes: ['granted. three, two, one…'], no: ['no.'], wait: ['not done.'], earn: ['two more.'], now: ['now!'], early: ['early! fault!'], missed: ['too slow! fault!'], slip: ['slip! fault!'], released: ['done.'], endNo: ['standard met. no release.'], endYes: ['now!'] },
+};
+const COUNT_WORDS = ['three…', 'two…', 'one…'];
+/* her faces (ST labels; never `desire`) */
+const FACE = { start: 'neutral', close: 'amusement', kept: 'approval', low: 'annoyance', looked: 'disapproval', slip: 'disappointment', early: 'anger', released: 'approval', endNo: 'neutral', yes: 'neutral', no: 'neutral' };
+const FACE_STYLE = { affectionate: { close: 'caring', kept: 'joy', slip: 'caring', released: 'love', endNo: 'caring' }, cruel: { close: 'amusement', kept: 'annoyance', slip: 'amusement', no: 'amusement' },
+  vindictive: { slip: 'amusement', kept: 'annoyance' }, playful: { kept: 'amusement', slip: 'amusement', no: 'amusement' }, regal: { kept: 'pride', released: 'pride', close: 'pride' }, cold: { close: 'neutral', kept: 'neutral', released: 'neutral' },
+  clinical: { close: 'curiosity', kept: 'neutral' }, obsessive: { close: 'excitement', kept: 'admiration' } };
+/* her aim (P16c ruling 5), and who sets out to make the commander fail */
+const AIM = { neutral: 'to keep the commander at the edge and under her rule', affectionate: 'to keep the commander close and safe from going over', playful: 'to see how close she could bring the commander',
+  possessive: 'to make the commander’s release hers alone', obsessive: 'to watch every edge, as many as she could', cold: 'the rule kept, nothing more', cruel: 'to push the commander over and have a reason',
+  vindictive: 'to make the commander slip and owe her for it', regal: 'to be asked properly, and to grant or refuse as she pleased', clinical: 'to measure how long the commander held at the edge',
+  ritual: 'the edges kept, counted, the same each time', drill: 'the edges held to standard, without a fault' };
+const BREAKERS = ['cruel', 'vindictive'];
+const CHEAT_K = { cruel: 1.5, vindictive: 1.5, ritual: 1.5, drill: 1.5, affectionate: 0.5, playful: 0.5 };
+
+/* ======================================================================== settings */
+const S = { style: 'neutral', len: 150, manner: { tempo: 0, intensity: 0, warmth: 0 }, comp: 0, tol: 0, sound: true, vol: 0.8, showNum: false,
+  reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, faceFade: 300 };
+const ST = () => STYLES[S.style];
+const linesOf = (kind) => { const own = (LINES[S.style] ?? LINES.neutral)[kind]; return own !== undefined ? own : (LINES.neutral[kind] ?? ['']); };
+/* a deck per pool: a line does not come back until the pool is used up (patience's rule) */
+function line(kind) {
+  const pool = linesOf(kind); G.used ??= new Map(); let u = G.used.get(pool); if (!u || u.size >= pool.length) { u = new Set(); G.used.set(pool, u); }
+  G.said = (G.said ?? 0) + 1; let i = Math.floor(hash01(`line|${G.id}|${kind}|${G.said}`) * pool.length); while (u.has(i)) i = (i + 1) % pool.length; u.add(i); return pool[i];
+}
+
+/* ======================================================================== audio (balance.html's kit) */
+const A = { ctx: null, buf: {} };
+function audioInit() {
+  if (A.ctx) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)(); A.ctx = ctx;
+  A.master = ctx.createGain(); A.master.gain.value = S.sound ? S.vol : 0; A.master.connect(ctx.destination);
+  A.world = ctx.createGain(); A.world.connect(A.master); A.body = ctx.createGain(); A.body.connect(A.master);
+  const mk = (sec, fill) => { const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate); fill(b.getChannelData(0)); return b; };
+  A.white = mk(2, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
+  A.brown = mk(4, (d) => { let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } });
+  const room = ctx.createBufferSource(); room.buffer = A.brown; room.loop = true; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+  const g = ctx.createGain(); g.gain.value = 0.05; room.connect(lp); lp.connect(g); g.connect(A.world); room.start();
+  // the body's hum: a low tone that rises a little with L (barely there)
+  A.hum = ctx.createOscillator(); A.hum.type = 'sine'; A.hum.frequency.value = 70; A.humG = ctx.createGain(); A.humG.gain.value = 0; A.hum.connect(A.humG); A.humG.connect(A.body); A.hum.start();
+}
+async function loadSamples() { await Promise.all(Object.entries(SAMPLE_URLS).map(async ([k, u]) => { try { const r = await fetch(u); A.buf[k] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) { /* synthesis falls back */ } })); }
+function play(id, { g = 0.5, pan = 0, rate = 1, lp = 0, hp = 0, dest, at = 0, offset = 0, dur } = {}) {
+  if (!A.ctx || !A.buf[id]) return null;
+  const ctx = A.ctx, t = ctx.currentTime + Math.max(0, at);
+  const src = ctx.createBufferSource(); src.buffer = A.buf[id]; src.playbackRate.value = rate;
+  const gn = ctx.createGain(); gn.gain.value = g; src.connect(gn); let n = gn;
+  if (hp) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; n.connect(f); n = f; }
+  if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; n.connect(f); n = f; }
+  if (pan) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); n.connect(p); n = p; }
+  n.connect(dest ?? A.world);
+  if (dur) { gn.gain.setValueAtTime(g, t + dur / rate - 0.05); gn.gain.linearRampToValueAtTime(0.0001, t + dur / rate); }
+  src.start(t, offset, (dur ?? (A.buf[id].duration - offset)) + 0.05); return { src, gn };
+}
+function noise({ at = 0, dur = 0.2, type = 'bandpass', f = 1000, f2, q = 1, gain = 0.1, attack = 0.01, dest, pan = 0 }) {
+  if (!A.ctx) return; const ctx = A.ctx, t = ctx.currentTime + at;
+  const src = ctx.createBufferSource(); src.buffer = A.white; src.loop = true;
+  const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(fl); fl.connect(g); let n = g; if (pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); n = p; } n.connect(dest ?? A.world); src.start(t, Math.random()); src.stop(t + dur + 0.05);
+}
+const SFX = {
+  pen: () => { for (let i = 0; i < 3; i++) noise({ at: i * 0.05 + Math.random() * 0.02, dur: 0.04, f: 2600 + Math.random() * 1800, q: 3, gain: 0.04 }); },
+  stroke: (speed) => { noise({ dur: 0.32 / Math.max(0.6, speed), f: 900, f2: 600, q: 0.7, gain: 0.018 + 0.012 * speed, attack: 0.08 }); }, // her hand: a soft swish, a stroke
+  cloth: (g = 0.25) => play(pick(['cloth1', 'cloth2', 'cloth3', 'cloth4']), { g, lp: 5000 }),
+  breathIn: (g = 0.14, rate = 1) => play('breath', { g, rate, offset: 0.2, dur: 1.6, lp: 2400, dest: A.body }),
+  gasp: () => { play('breath', { g: 0.3, rate: 1.5, offset: 2.17, dur: 0.6, lp: 3200, dest: A.body }); },
+  beat: (g) => { if (!A.ctx) return; const ctx = A.ctx, t = ctx.currentTime; for (const [at, k] of [[0, 1], [0.22, 0.7]]) { const o = ctx.createOscillator(), v = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(62, t + at); o.frequency.exponentialRampToValueAtTime(40, t + at + 0.12); v.gain.setValueAtTime(0.0001, t + at); v.gain.exponentialRampToValueAtTime(g * k, t + at + 0.015); v.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.16); o.connect(v); v.connect(A.body); o.start(t + at); o.stop(t + at + 0.2); } },
+  over: () => { noise({ dur: 1.6, type: 'lowpass', f: 2200, f2: 300, gain: 0.12, attack: 0.05, dest: A.body }); play('soft2', { g: 0.5, dest: A.body }); },
+};
+
+/* ======================================================================== the run */
+let G = null;
+const MOUSE = { x: innerWidth / 2, y: innerHeight * 0.5 };
+const ATT = { x: innerWidth / 2, y: innerHeight * 0.5, vx: 0, vy: 0 };
+function newRun() {
+  const id = `ed${Date.now() % 1000000}`, st = STYLES[S.style];
+  const want = Math.round(hrand(st.edges[0], st.edges[1] + 0.99, `want|${id}`) - 0.49);
+  return { id, phase: 'idle', t: 0, L: 0, vL: 0, Lp: 0, peak: 0, her: 'build', herT: 0, herFor: 0, speed: 1, rushUntil: 0, feintUntil: 0, nextStroke: 0.6, k: 0,
+    want: Math.max(st.edges[0], Math.min(st.edges[1], want)), edges: 0, cycleTop: 0, air: BREATH.max * (1 + 0.1 * S.comp), breathing: false, breathLock: false,
+    look: null, count: null, window: null, asked: 0, lastAsk: -9, granted: false, grantedBy: '', lowSaid: -20, closeSaid: -20, lastSay: -9,
+    tally: { edges: 0, rushes: 0, feints: 0, gasps: 0, breaths: 0, looks: 0, lookFaults: 0, asks: 0, answers: [], early: 0, missed: 0, slip: 0, released: 0, lowTime: 0, edgeTime: 0, onHand: 0, highest: 0 } };
+}
+function begin() {
+  audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume();
+  $('#summary').style.display = 'none'; $('#hand').replaceChildren();
+  G = newRun(); G.phase = 'loop'; planBuild();
+  $('#stopPill').style.display = 'block'; $('#bar').style.display = 'block'; $('#air').style.display = 'block'; $('#askPill').style.display = 'block';
+  setFace(FACE.start);
+  narrate('She sits on the edge of her bunk and draws the commander in close. Her hand finds its place.');
+  setTimeout(() => say(line('start')), 600);
+}
+/* her plan: build toward her target, hold the commander there, let it fall, again; rushes and feints by style; all by the hash of the run */
+function herStep(dt) {
+  const st = ST(), k = `${G.id}|${G.k}`, tempo = 1 - 0.12 * S.manner.tempo;
+  G.Lp += (G.L - G.Lp) * Math.min(1, dt / 0.8); // she reads the body a moment late (the breath, the skin, the hands)
+  G.herT += dt;
+  const target = clamp(st.target + 0.02 * S.manner.intensity, 0.6, 0.96);
+  if (G.her === 'build') {
+    G.speed = st.steady ? 1 : clamp(0.55 + 2.4 * (target - G.Lp), 0.4, 1.7);
+    if (G.Lp >= target - 0.04) { G.her = 'hover'; G.herT = 0; G.herFor = hrand(st.hover[0], st.hover[1], `hover|${k}`) * tempo; G.k++; if (G.t - G.closeSaid > 8 && hash01(`closeSay|${k}`) < st.talk) { G.closeSaid = G.t; say(line('close')); setFace(faceOf('close')); }
+      if (!G.look && hash01(`look|${k}`) < st.look) startLook(); }
+    else if (G.herT >= G.rushAt) { G.rushAt = Infinity; G.rushUntil = G.t + hrand(1, 1.8, `rushL|${k}`); G.tally.rushes++; if (hash01(`rushSay|${k}`) < st.talk) say(line('rush')); }
+    else if (G.herT >= G.feintAt) { G.feintAt = Infinity; G.feintUntil = G.t + hrand(0.6, 1.1, `feintL|${k}`); G.tally.feints++; if (hash01(`feintSay|${k}`) < st.talk * 0.5) say(line('feint')); }
+    if (G.herT > 9 && G.Lp < 0.4 && G.t - G.lowSaid > 10) { G.lowSaid = G.t; say(line('low')); setFace(faceOf('low')); }
+  } else if (G.her === 'hover') {
+    G.speed = clamp(0.75 + 2.2 * (target - G.Lp), 0.2, 1.4);
+    if (G.herT >= G.herFor) { G.her = 'rest'; G.herT = 0; G.herFor = hrand(st.rest[0], st.rest[1], `rest|${k}`) * tempo; G.k++; say(line('stop')); feel('Her hand stops. Stays where it is.');
+      // an edge: brought into her zone and held there until she stopped, without going over
+      if (G.cycleTop >= ZONE) { G.cycleTop = 0; G.edges++; G.tally.edges++; setTimeout(() => { if (G.phase !== 'loop') return; say(line('kept')); setFace(faceOf('kept')); }, 1300); if (G.edges >= G.want && !G.count && !G.window && !G.ending) setTimeout(() => { if (G.phase === 'loop' && !G.ending) herEnd(); }, 2600); } }
+  } else if (G.her === 'rest') {
+    G.speed = 0;
+    if (G.herT >= G.herFor && G.L < FALL) { G.her = 'build'; G.herT = 0; G.k++; planBuild(); if (G.edges < G.want) { if (hash01(`againSay|${k}`) < st.talk) say(line('again')); } }
+  }
+  if (G.t < G.rushUntil && G.her !== 'rest') G.speed = Math.max(G.speed, 2.1);
+  if (G.t < G.feintUntil) G.speed = 0;
+  // the count: she pushes the commander to it
+  if (G.count || G.window) G.speed = Math.max(G.speed, 1.5);
+}
+/* a build's rush and feint: whether and when, once, by the hash of the run and the build's count */
+function planBuild() { const st = ST(), k = `${G.id}|${G.k}`; G.rushAt = hash01(`rush|${k}`) < st.rush ? hrand(1.5, 4.5, `rushAt|${k}`) : Infinity; G.feintAt = hash01(`feint|${k}`) < st.feint ? hrand(1.2, 4, `feintAt|${k}`) : Infinity; }
+function faceOf(what) { return (FACE_STYLE[S.style] ?? {})[what] ?? FACE[what] ?? 'neutral'; }
+function startLook() { G.look = { at: G.t, until: G.t + LOOK.grace + LOOK.hold, faulted: false, onFor: 0 }; G.tally.looks++; say(line('look')); }
+/* the commander's attention: weight.html/her_activity.html's point with a lag */
+function zoneOfAttention() {
+  const W = innerWidth, H = innerHeight, hand = [0.5 * W, 0.86 * H], face = [0.5 * W, 0.3 * H];
+  if (Math.hypot(ATT.x - hand[0], ATT.y - hand[1]) < 0.12 * H) return 'hand';
+  if (Math.hypot(ATT.x - face[0], ATT.y - face[1]) < 0.16 * H) return 'face';
+  return 'away';
+}
+function step(dt) {
+  // the attention follows the mouse a little late
+  const s = Math.min(0.05, dt);
+  ATT.vx += (60 * (MOUSE.x - ATT.x) - 13 * ATT.vx) * s; ATT.vy += (60 * (MOUSE.y - ATT.y) - 13 * ATT.vy) * s; ATT.x += ATT.vx * s; ATT.y += ATT.vy * s;
+  if (!G || G.phase !== 'loop') return;
+  G.t += dt;
+  herStep(dt);
+  const zone = zoneOfAttention(); G.zone = zone; if (zone === 'hand') G.tally.onHand += dt;
+  // the breath: held with Space it slows the climb; it runs out
+  const airMax = BREATH.max * (1 + 0.1 * S.comp);
+  if (G.breathing && !G.breathLock) { G.air -= dt; if (G.air <= 0) { G.air = 0; G.breathLock = true; gasp(); } }
+  else if (!G.breathing) { G.air = Math.min(airMax, G.air + dt * BREATH.refill); G.breathLock = false; }
+  const breath = G.breathing && !G.breathLock ? BREATH.k : 1;
+  // her strokes: the climb comes in strokes at her speed
+  G.nextStroke -= dt;
+  if (G.speed > 0.05 && G.nextStroke <= 0) {
+    const period = ST().period * (1 - 0.12 * S.manner.tempo) / Math.max(0.5, Math.sqrt(G.speed));
+    G.nextStroke = period;
+    const drive = DRIVE * G.speed * ATTN[zone] * breath * (1 - PER_COMP * S.comp) * (1 - PER_TOL * S.tol) * (1 + 0.15 * S.manner.intensity) * (1 + SELF * G.L) * period;
+    G.vL += drive / TAU; G.pulse = 1; SFX.stroke(G.speed);
+  }
+  // the body's momentum: what a stroke started goes on a moment after it; a held breath damps it
+  G.L += G.vL * dt; G.vL *= Math.exp(-dt / (breath < 1 ? TAU_BREATH : TAU));
+  G.L = Math.max(0, G.L - dt * (G.speed > 0.05 ? DECAY : DECAY_OFF));
+  G.tally.highest = Math.max(G.tally.highest, G.L);
+  if (G.L >= ZONE) { G.cycleTop = Math.max(G.cycleTop, G.L); G.tally.edgeTime += dt; }
+  if (G.L < 0.4) G.tally.lowTime += dt;
+  // "look at me"
+  if (G.look) {
+    const lk = G.look;
+    if (G.t > lk.at + LOOK.grace) { if (zone === 'face') lk.onFor += dt; else if (!lk.faulted) { lk.faulted = true; G.tally.lookFaults++; say(line('looked')); setFace(faceOf('looked')); } }
+    if (G.t >= lk.until) G.look = null;
+  }
+  // her count and her window
+  if (G.window && G.t > G.window.until) { G.window = null; G.tally.missed++; G.L = Math.min(G.L, 0.8); say(line('missed')); setFace(faceOf('early')); finish('missed'); return; }
+  // over her line
+  if (G.L >= LINE) { over(); return; }
+  if (G.t >= S.len && !G.count && !G.window && !G.ending) herEnd();
+  // the heart and the breath, by the level
+  G.beatCd = (G.beatCd ?? 0) - dt;
+  if (G.L > 0.45 && G.beatCd <= 0) { SFX.beat(0.03 + 0.12 * G.L); G.beatCd = 1.1 - 0.55 * G.L; }
+  G.breathCd = (G.breathCd ?? 2) - dt;
+  if (!G.breathing && G.breathCd <= 0) { SFX.breathIn(0.06 + 0.12 * G.L, 1 + 0.5 * G.L); G.breathCd = 3.2 - 1.8 * G.L; }
+  if (A.humG) A.humG.gain.setTargetAtTime(S.sound ? 0.02 * smooth(0.3, 1, G.L) : 0, A.ctx.currentTime, 0.3), A.hum.frequency.setTargetAtTime(60 + 50 * G.L, A.ctx.currentTime, 0.3);
+}
+function gasp() { G.L = Math.min(1, G.L + BREATH.gasp); G.tally.gasps++; SFX.gasp(); feel('The breath runs out of you and catches, loud.', true); if (G.t - G.lastSay > 2 && hash01(`gaspSay|${G.id}|${G.tally.gasps}`) < 0.7) say(line('gasp')); }
+/* asking her (A) */
+function ask() {
+  if (!G || G.phase !== 'loop' || G.count || G.window || G.ending) return;
+  G.tally.asks++; const n = G.tally.asks, st = ST();
+  if (G.t - G.lastAsk < 4) { G.lastAsk = G.t; G.tally.answers.push('too soon again'); say(line('no')); return; }
+  G.lastAsk = G.t;
+  if (G.L < ASK_FROM) { G.tally.answers.push('already?'); say(line('already')); return; }
+  // her answer: weighed by style; "yes" only once she has had most of her edges; "earn" raises her count
+  const w = { ...st.ask }; if (G.edges < G.want - 1) { w.yes = 0; } if (S.manner.warmth > 0) w.yes += S.manner.warmth; if (S.manner.warmth < 0) w.no -= S.manner.warmth;
+  const tot = Object.values(w).reduce((a, b) => a + Math.max(0, b), 0) || 1; let r = hash01(`ask|${G.id}|${n}`) * tot, ans = 'no';
+  for (const [a, x] of Object.entries(w)) { r -= Math.max(0, x); if (r <= 0) { ans = a; break; } }
+  G.tally.answers.push(ans); setFace(faceOf(ans === 'yes' ? 'yes' : 'no'));
+  if (ans === 'yes') { say(line('yes')); startCount('asked'); }
+  else if (ans === 'earn') { say(line('earn')); G.want = Math.max(G.want, G.edges + 2); }
+  else say(line(ans));
+}
+function startCount(by) {
+  G.granted = true; G.grantedBy = by; const quick = S.style === 'cold';
+  G.count = { at: G.t, step: quick ? 3 : 0 };
+  const next = () => {
+    if (!G || G.phase !== 'loop' || !G.count) return;
+    if (G.count.step < 3) { say(COUNT_WORDS[G.count.step], 'big'); G.count.step++; setTimeout(next, COUNT_MS); return; }
+    G.count = null; say(line('now'), 'big'); G.window = { at: G.t, until: G.t + WINDOW }; feel('Her hand quickens.');
+  };
+  setTimeout(next, quick ? 300 : 700);
+}
+/* at her number of edges, or at the session's end: her word, by style (her grant share), or not today */
+function herEnd() {
+  G.ending = true;
+  const st = ST(), clean = G.tally.lookFaults === 0 && G.tally.gasps <= 1;
+  const share = st.grant * (clean ? 1 : 0.5) + 0.08 * S.manner.warmth;
+  if (hash01(`grant|${G.id}`) < share) { setTimeout(() => { if (G.phase !== 'loop') return; say(line('endYes')); startCount('her'); }, 600); }
+  else { setTimeout(() => { if (G.phase !== 'loop') return; G.speed = 0; say(line('endNo')); setFace(faceOf('endNo')); feel('Her hand leaves. That is all.'); finish('denied'); }, 600); }
+}
+function over() {
+  const P = G; SFX.over(); flash();
+  if (P.window) { P.window = null; P.tally.released++; feel('Over her line, on her word.', true); setTimeout(() => { say(line('released')); setFace(faceOf('released')); }, 900); finish('released'); return; }
+  if (P.count) { P.count = null; P.tally.early++; feel('Over her line before her word.', true); setTimeout(() => { say(line('early')); setFace(faceOf('early')); }, 900); finish('early'); return; }
+  P.tally.slip++; feel('Over her line, without her word.', true); setTimeout(() => { say(line('slip')); setFace(faceOf('slip')); }, 900); finish('slip');
+}
+function flash() { const f = $('#flash'); f.style.opacity = S.reduced ? '0.4' : '0.85'; setTimeout(() => { f.style.opacity = '0'; }, 380); }
+function finish(how) {
+  if (G.phase !== 'loop') return; G.phase = 'done'; G.how = how; G.speed = 0; G.L = Math.min(G.L, 0.95);
+  $('#stopPill').style.display = 'none'; $('#askPill').style.display = 'none';
+  setTimeout(summary, how === 'stop' ? 1200 : 3600);
+}
+
+/* ======================================================================== drawing */
+const fx = $('#fx'), cx = fx.getContext('2d');
+function size() { fx.width = innerWidth; fx.height = innerHeight; }
+size(); addEventListener('resize', size);
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - (frame.last ?? now)) / 1000); frame.last = now;
+  step(dt);
+  const W = innerWidth, H = innerHeight, L = G ? G.L : 0;
+  for (const her of herLayers()) {
+    if (!her.naturalWidth) continue;
+    const h = H * 1.25, w = h * her.naturalWidth / her.naturalHeight;
+    her.style.width = `${w}px`; her.style.height = `${h}px`;
+    her.style.left = `${W * 0.06 + W / 2 - w / 2}px`; her.style.top = `${H * 0.06 + H * 1.1 - h}px`;
+    const breathe = S.reduced ? 1 : 1 + 0.006 * Math.sin(now / 900);
+    const lean = G && G.look ? 0.03 : 0;
+    her.style.transform = `perspective(1400px) rotateX(6deg) scale(${(breathe * (1 + lean)).toFixed(4)})`;
+    her.style.filter = `brightness(${(0.84 + 0.1 * L).toFixed(2)})`;
+  }
+  // the body: warm edges, a tremor near the top, the view a little closer as it climbs
+  $('#heat').style.opacity = (0.75 * smooth(0.35, 1, L)).toFixed(3);
+  const tr = G && G.phase === 'loop' && !S.reduced ? 2.6 * smooth(0.7, 1, L) : 0;
+  $('#world').style.transform = `translate(${(tr ? rand(-tr, tr) : 0).toFixed(1)}px, ${(tr ? rand(-tr, tr) : 0).toFixed(1)}px) scale(${(1 + 0.02 * L).toFixed(4)})`;
+  // the bar
+  const bh = $('#bar').clientHeight;
+  $('#barFill').style.height = `${(clamp(L, 0, 1) * (bh - 2)).toFixed(1)}px`;
+  $('#barLine').style.bottom = `${(LINE * bh).toFixed(1)}px`; $('#barLabel').style.bottom = `${(LINE * bh - 11).toFixed(1)}px`; $('#barLabel').style.top = 'auto';
+  $('#barZone').style.bottom = `${(ZONE * bh).toFixed(1)}px`; $('#barZone').style.height = `${((LINE - ZONE) * bh).toFixed(1)}px`;
+  $('#bar').style.boxShadow = G && G.window ? '0 0 22px var(--her)' : '0 0 14px rgba(0,0,0,.6)';
+  if (G) { const airMax = BREATH.max * (1 + 0.1 * S.comp); $('#airFill').style.width = `${(100 * G.air / airMax).toFixed(1)}%`; $('#airFill').style.opacity = G.breathing ? '1' : '0.5'; }
+  $('#askPill').style.opacity = G && G.phase === 'loop' && G.L >= ASK_FROM && !G.count && !G.window ? '1' : '0.35';
+  // her hand (a warm glow pulsing with her strokes) and the attention
+  cx.clearRect(0, 0, W, H);
+  if (G && G.phase === 'loop') {
+    G.pulse = Math.max(0, (G.pulse ?? 0) - dt * 3);
+    const hx = 0.5 * W, hy = 0.86 * H, r = 0.1 * H * (1 + 0.25 * G.pulse), a = (G.speed > 0.05 ? 0.18 + 0.25 * G.pulse : 0.06);
+    const g = cx.createRadialGradient(hx, hy, 0, hx, hy, r * 1.6); g.addColorStop(0, `rgba(255,190,205,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(255,140,170,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(hx, hy, r * 1.6, 0, Math.PI * 2); cx.fill();
+    if (G.look) { // her face asks for the eyes: a faint ring of her accent there
+      const fxp = 0.5 * W, fyp = 0.3 * H, k = 0.5 + 0.5 * Math.sin(now / 200);
+      cx.strokeStyle = `rgba(255,158,199,${(0.25 + 0.25 * k).toFixed(3)})`; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(fxp, fyp, 0.16 * H, 0, Math.PI * 2); cx.stroke();
+    }
+  }
+  const zone = G ? G.zone : 'away', col = zone === 'hand' ? '255,170,150' : zone === 'face' ? '255,158,199' : '216,228,255';
+  const rr = 20, ga = cx.createRadialGradient(ATT.x, ATT.y, rr * 0.4, ATT.x, ATT.y, rr * 1.8);
+  ga.addColorStop(0, `rgba(${col},0)`); ga.addColorStop(0.55, `rgba(${col},.12)`); ga.addColorStop(1, `rgba(${col},0)`);
+  cx.fillStyle = ga; cx.beginPath(); cx.arc(ATT.x, ATT.y, rr * 1.8, 0, Math.PI * 2); cx.fill();
+  cx.strokeStyle = `rgba(${col},.45)`; cx.lineWidth = 1.3; cx.beginPath(); cx.arc(ATT.x, ATT.y, rr, 0, Math.PI * 2); cx.stroke();
+  if (G && G.breathing && !G.breathLock) { const airMax = BREATH.max * (1 + 0.1 * S.comp); cx.strokeStyle = 'rgba(170,205,255,.75)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(ATT.x, ATT.y, 34, -Math.PI / 2, -Math.PI / 2 + (G.air / airMax) * Math.PI * 2); cx.stroke(); }
+  stats();
+}
+
+/* ======================================================================== her hand, her face, the body's words (balance.html) */
+function say(text, big) {
+  if (!text) return;
+  if (G) G.lastSay = G.t;
+  const el = document.createElement('div'); el.className = 'her-line' + (big ? ' big' : ''); el.textContent = text;
+  el.style.setProperty('--write', `${Math.max(140, text.length * 34)}ms`); el.style.setProperty('--steps', String(Math.max(4, text.length * 2)));
+  el.style.left = `${innerWidth * 0.6}px`;
+  const showing = [...$('#hand').children].filter((c) => !c.classList.contains('gone')).length;
+  el.style.top = `${innerHeight * rand(0.16, 0.2) + showing * (big ? 74 : 52)}px`; el.style.transform = `rotate(${rand(-4, 3).toFixed(1)}deg)`;
+  $('#hand').appendChild(el); SFX.pen();
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, big ? 1500 : 2600);
+}
+function feel(text, sharp) { const d = document.createElement('div'); d.textContent = text; if (sharp) d.className = 'sharp'; $('#feel').replaceChildren(d); }
+function narrate(text) { $('#reply').innerHTML = `<span class="act">${text}</span>`; }
+const LABELS = ['admiration', 'amusement', 'anger', 'annoyance', 'approval', 'caring', 'confusion', 'curiosity', 'disappointment', 'disapproval', 'disgust', 'embarrassment', 'excitement', 'fear', 'gratitude', 'grief', 'joy', 'love', 'nervousness', 'neutral', 'optimism', 'pride', 'realization', 'relief', 'remorse', 'sadness', 'surprise'].sort((a, b) => b.length - a.length);
+const faces = {}; let FACEST = { label: null, src: null };
+function setFace(label) { if (label === FACEST.label && FACEST.src) return; FACEST.label = label; const pool = faces[label] ?? faces.neutral, src = pool ? pick(pool) : ASSETS.her; FACEST.src = src; showFace(src); }
+let HER_FRONT = 0; const herLayers = () => [$('#her'), $('#her2')];
+function showFace(src) {
+  const [a, b] = herLayers(), front = HER_FRONT ? b : a, back = HER_FRONT ? a : b; if (front.dataset.src === src) return;
+  const ms = S.reduced ? 0 : S.faceFade;
+  const swap = () => { if (back.dataset.src !== src) return; for (const el of [front, back]) el.style.transitionDuration = `${ms}ms`; back.style.opacity = '1'; front.style.opacity = '0'; HER_FRONT = 1 - HER_FRONT; };
+  back.dataset.src = src; back.onload = swap; back.src = src; if (back.complete && back.naturalWidth) swap();
+}
+
+/* ======================================================================== the digest (P16c ruling 5) */
+function digest() {
+  const t = G.tally, st = ST(), how = G.how;
+  const parts = [];
+  const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'], num = (n) => NUM[n] ?? String(n);
+  parts.push(t.edges ? `She kept the commander under her rule of permission and held the commander at the edge ${t.edges === 1 ? 'once' : `${num(t.edges)} times`} (she wanted ${num(G.want)}).` : `She kept the commander under her rule of permission; she wanted ${num(G.want)} edges, and the commander did not hold through one.`);
+  const END = { released: `${G.grantedBy === 'asked' ? 'The commander asked, she said yes' : 'At the end she gave her word'}, and the commander went over on her "now".`,
+    early: 'She gave her word, and the commander went over before her "now".', missed: 'She gave her word, and the commander did not go over in time; the chance passed.',
+    slip: 'The commander went over her line without her word.', denied: 'She ended it without a release.', stop: 'The commander used the stop word.' };
+  parts.push(END[how] ?? '');
+  if (t.asks) parts.push(`The commander asked her ${t.asks === 1 ? 'once' : `${t.asks} times`} (${t.answers.join(', ')}).`);
+  if (t.lookFaults) parts.push(`She told the commander to look at her and the commander looked away ${t.lookFaults === 1 ? 'once' : `${t.lookFaults} times`}.`);
+  // against her expectation: where she expected the commander to give, by style and composure
+  const expect = { cruel: 1, vindictive: 1.5, playful: 2.5, possessive: 3, obsessive: 3, regal: 3, neutral: 3, cold: 3, clinical: 3, drill: 3.5, ritual: 3, affectionate: 2.5 }[S.style] + 0.4 * S.comp;
+  const held = t.edges + (how === 'released' ? 1 : 0) - (how === 'slip' ? 1 : 0) - (how === 'early' ? 0.5 : 0) - 0.5 * t.lookFaults;
+  const vs = how === 'stop' ? null : how === 'slip' && t.edges < 1 && !BREAKERS.includes(S.style) ? 'a failure' : held >= expect + 1.5 ? 'better than she expected' : held <= expect - 1.5 ? 'worse than she expected' : 'about as she expected';
+  if (vs) parts.push(vs === 'a failure' ? 'For her it was a failure.' : `For her it went ${vs}.`);
+  const failed = how === 'slip' || how === 'early';
+  if (how !== 'stop') parts.push(BREAKERS.includes(S.style)
+    ? (failed ? `She meant it ${AIM[S.style]}, and she has it: she is satisfied.` : `She meant it ${AIM[S.style]}, and the commander held: she will push harder next time.`)
+    : `Her aim was ${AIM[S.style]}${failed ? ', and the commander broke it' : t.lowTime > G.t * 0.5 ? ', and the commander was seldom close enough for her' : ', and she has it'}.`);
+  // notable things she perceived (an unnoticed thing is never one)
+  const ck = CHEAT_K[S.style] ?? 1, notes = [];
+  if (how === 'slip') notes.push([0.9, 'the commander going over without her word']);
+  if (how === 'early') notes.push([0.8, 'the commander not waiting for her "now"']);
+  if (how === 'missed') notes.push([0.6, 'the commander letting her word pass']);
+  if (how === 'released') notes.push([0.6, 'the commander going over exactly on her word']);
+  if (t.lookFaults) notes.push([Math.min(1, 0.45 * ck), 'the commander looking away when told to look at her']);
+  if (t.edges >= G.want && how !== 'slip') notes.push([0.55, `${num(t.edges)} edges held`]);
+  if (t.asks >= 3) notes.push([0.45, 'how often the commander asked']);
+  if (t.gasps >= 2) notes.push([0.4, 'the breath catching, again and again']);
+  notes.sort((a, b) => b[0] - a[0]);
+  const told = notes.filter(([w], i) => (i === 0 ? w >= 0.5 : hash01(`note|${G.id}|${i}`) < w)).slice(0, 2).map(([w, tx]) => (w > 0.7 ? `she will make a point of ${tx}` : `in passing, ${tx}`));
+  if (told.length) parts.push(`${told.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()));
+  const body = [];
+  if (failed || how === 'released') body.push('the body slack, the breath ragged'); else if (t.highest > 0.8) body.push('trembling, the skin flushed, the breath short');
+  if (t.gasps) body.push('the throat raw from held breaths');
+  parts.push(`Afterwards: ${body.length ? body.join('; ') : 'the breath slowing'}.`);
+  const you = [];
+  you.push(`attention on her hand ${Math.round(100 * t.onHand / Math.max(1, G.t))} % of the time`);
+  if (t.breaths) you.push(`${t.breaths} held breath${t.breaths > 1 ? 's' : ''}`);
+  if (t.rushes || t.feints) you.push(`her rushes ${t.rushes}, her feints ${t.feints}`);
+  you.push(`at the edge ${t.edgeTime.toFixed(0)} s, low ${t.lowTime.toFixed(0)} s`);
+  return { her: parts.filter(Boolean).join(' '), you: `${you.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()) };
+}
+function summary() {
+  const d = digest(), t = G.tally;
+  $('#sumWords').textContent = d.her; $('#sumYou').textContent = d.you;
+  $('#sumFacts').textContent = [`style ${S.style} · tempo ${S.manner.tempo} · intensity ${S.manner.intensity} · warmth ${S.manner.warmth} · composure ${S.comp} · tolerance ${S.tol}`,
+    `${G.t.toFixed(0)} s · ended: ${G.how} · edges ${t.edges} / she wanted ${G.want} · highest ${t.highest.toFixed(2)}`,
+    `asks ${t.asks}: ${t.answers.join(', ') || '—'} · gasps ${t.gasps} · looks ${t.looks} (faults ${t.lookFaults})`].join('\n');
+  $('#summary').style.display = 'block';
+}
+function stats() {
+  if (!G) { $('#stats').textContent = '—'; return; }
+  const rows = [`${G.phase} · ${G.t.toFixed(0)} / ${S.len} s · edges ${G.edges} / ${G.want} · her: ${G.her}`];
+  if (S.showNum) rows.push(`L ${G.L.toFixed(2)} · she reads ${G.Lp.toFixed(2)} · speed ${G.speed.toFixed(2)} · air ${G.air.toFixed(1)} · ${G.zone ?? ''}${G.count ? ' · COUNT' : ''}${G.window ? ' · NOW' : ''}`);
+  $('#stats').textContent = rows.join('\n');
+}
+
+/* ======================================================================== input and panel */
+addEventListener('mousemove', (e) => { MOUSE.x = e.clientX; MOUSE.y = e.clientY; });
+addEventListener('keydown', (e) => {
+  if (/^(input|textarea|select)$/i.test(e.target.tagName)) return;
+  if (e.key === 'Escape') { if (G && G.phase === 'loop') { say('alright. stop.'); finish('stop'); } return; }
+  if (e.key === ' ') { e.preventDefault(); if (G && G.phase === 'loop' && !G.breathing) { G.breathing = true; if (!G.breathLock) G.tally.breaths++; } return; }
+  if (e.key === 'a' || e.key === 'A') { ask(); return; }
+  if (e.key === 'h' || e.key === 'H') $('#panel').classList.toggle('hidden');
+  if ((e.key === 'b' || e.key === 'B') && (!G || G.phase === 'done')) begin();
+});
+addEventListener('keyup', (e) => { if (e.key === ' ' && G) { G.breathing = false; if (G.breathLock) G.breathLock = false; } });
+function opts(host, items, get, set) { host.replaceChildren(); for (const it of items) { const b = document.createElement('button'); b.className = 'opt' + (get() === it ? ' on' : ''); b.textContent = it; b.onclick = () => { set(it); opts(host, items, get, set); }; host.appendChild(b); } }
+const styleNote = () => { $('#styleNote').textContent = STYLE_NOTE[S.style]; };
+opts($('#styles'), Object.keys(STYLES), () => S.style, (v) => { S.style = v; styleNote(); }); styleNote();
+$('#len').oninput = () => { S.len = Number($('#len').value); $('#lenV').textContent = $('#len').value; };
+for (const [id, key] of [['mTempo', 'tempo'], ['mInt', 'intensity'], ['mWarm', 'warmth']]) $(`#${id}`).oninput = () => { S.manner[key] = Number($(`#${id}`).value); $(`#${id}V`).textContent = $(`#${id}`).value; };
+$('#comp').oninput = () => { S.comp = Number($('#comp').value); $('#compV').textContent = $('#comp').value; };
+$('#tol').oninput = () => { S.tol = Number($('#tol').value); $('#tolV').textContent = $('#tol').value; };
+$('#accent').oninput = () => document.documentElement.style.setProperty('--her', $('#accent').value);
+$('#file').onchange = () => { const f = $('#file').files[0]; if (f) { ASSETS.her = URL.createObjectURL(f); FACEST = { label: null, src: null }; setFace('neutral'); } };
+$('#faceFiles').onchange = () => { for (const f of $('#faceFiles').files) { const name = f.name.toLowerCase(), label = LABELS.find((l) => name.startsWith(l)); if (label) (faces[label] ??= []).push(URL.createObjectURL(f)); } $('#faceNote').textContent = `loaded: ${Object.keys(faces).sort().join(', ') || 'none'}`; FACEST = { label: null, src: null }; setFace('neutral'); };
+$('#sound').onchange = () => { S.sound = $('#sound').checked; if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
+$('#vol').oninput = () => { S.vol = Number($('#vol').value); if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
+$('#showNum').onchange = () => { S.showNum = $('#showNum').checked; };
+$('#reduced').checked = S.reduced; $('#reduced').onchange = () => { S.reduced = $('#reduced').checked; document.body.classList.toggle('reduced', S.reduced); };
+for (const k of Object.keys(ASSETS.bgs)) { const o = document.createElement('option'); o.value = k; o.textContent = k; $('#bg').appendChild(o); }
+$('#bg').onchange = () => { $('#backdrop').style.backgroundImage = `url(${ASSETS.bgs[$('#bg').value]})`; };
+$('#backdrop').style.backgroundImage = `url(${ASSETS.bgs.quarters_2})`;
+$('#beginBtn').onclick = () => { if (!G || G.phase === 'done') begin(); };
+$('#stopBtn').onclick = () => { if (G && G.phase === 'loop') finish('stop'); }; $('#stopPill').onclick = () => { if (G && G.phase === 'loop') finish('stop'); };
+$('#askPill').onclick = () => ask();
+$('#again').onclick = () => { $('#summary').style.display = 'none'; begin(); };
+$('#go').onclick = async () => { audioInit(); if (A.ctx.state === 'suspended') await A.ctx.resume(); $('#start').style.display = 'none'; loadSamples(); begin(); };
+setFace('neutral'); requestAnimationFrame(frame);
+/* test hooks (prototype only) */
+window.__S = S; window.__G = () => G; window.__M = MOUSE; window.__begin = () => begin();
+</script>
+</body>
+</html>
