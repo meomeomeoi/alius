@@ -138,6 +138,30 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 #start .box { width: 600px; padding: 26px 30px; border-radius: 18px; background: rgba(12, 11, 18, .88); border: 1px solid var(--line); line-height: 1.6; font-size: 15px; }
 #start .box h2 { margin: 0 0 8px; font: 15px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .12em; color: #a9a3c7; }
 #start kbd { font: 12px "IBM Plex Mono", monospace; padding: 1px 6px; border: 1px solid #555; border-radius: 4px; }
+/* P16c patience: the mind (thoughts of her, idle thoughts, doubts), boredom grey, doubt cold, the doze, the PDA */
+#thoughts { position: absolute; inset: 0; pointer-events: none; transition: opacity .8s; }
+.th { position: absolute; white-space: nowrap; opacity: 0; will-change: transform, opacity; text-shadow: 0 0 2px rgba(0,0,0,.95), 0 0 12px rgba(0,0,0,.85); }
+.th.her { font: 32px/1 Caveat, cursive; color: var(--her); }
+.th.her.taken { text-shadow: 0 0 2px rgba(0,0,0,.9), 0 0 18px var(--her), 0 0 34px rgba(0,0,0,.6); }
+.th.drift { font: 300 15px/1.3 Inter, sans-serif; color: rgba(190,190,200,.9); letter-spacing: .01em; }
+.th.doubt { font: 400 italic 18px/1.3 Inter, sans-serif; color: #a9bcff; transform-origin: 50% 50%; }
+.th.doubt.turned { color: #b8c4f0; }
+.th.doubt.flare { font-size: 40px; opacity: .92; transition: opacity .9s; color: #c2d0ff; text-shadow: 0 0 24px rgba(80,110,220,.6), 0 0 2px #000; }
+.th.doubt.flare.gone { opacity: 0; }
+#patBore { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 50%, rgba(120,120,128,.06) 30%, rgba(70,70,78,.4) 100%); }
+#patDoubt { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 72% 66% at 50% 50%, rgba(0,0,0,0) 55%, rgba(30,55,130,.55) 100%); }
+#patDoze { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: #000; transition: opacity 1.6s ease; }
+#pda { position: absolute; left: 36px; bottom: 40px; width: 224px; padding: 10px 12px; border-radius: 14px; pointer-events: auto; display: none; --pull: 0;
+  background: rgba(14,16,24,.62); border: 1px solid rgba(216,228,255,.16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font: 12px "IBM Plex Mono", monospace; color: rgba(216,228,255,.62);
+  box-shadow: 0 0 calc(30px * var(--pull)) rgba(120,150,255,calc(.5 * var(--pull))); transition: color .3s, border-color .3s; }
+#pda.watched { color: var(--cool); border-color: rgba(216,228,255,.4); }
+#pda b { font-weight: 400; color: var(--cool); }
+#pda .past { color: #ffc28a; }
+#pda .prow { display: flex; gap: 8px; margin-top: 8px; }
+.pdaBtn { flex: 1; text-align: center; padding: 6px 0; border-radius: 10px; cursor: pointer; border: 1px solid rgba(216,228,255,.2); background: rgba(30,36,56,.5); font-variant: small-caps; letter-spacing: .06em; color: var(--cool); }
+.pdaBtn:hover { background: rgba(50,60,96,.6); }
+#pda.calling #pdaCall { border-color: rgba(255,150,120,.6); color: #ffd2c2; animation: pdaRing .6s ease-in-out infinite alternate; }
+@keyframes pdaRing { from { background: rgba(80,30,24,.4); } to { background: rgba(140,50,36,.6); } }
 </style>
 </head>
 <body>
@@ -155,10 +179,13 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
   <div id="vignette"></div>
   <div id="strainV"></div>
   <svg id="cracks"></svg>
+  <div id="patBore"></div><div id="patDoubt"></div>
   <canvas id="urges"></canvas>
   <div id="senses"></div>
   <div id="others"></div>
   <div id="hand"></div>
+  <div id="thoughts"></div>
+  <div id="patDoze"></div>
   <div id="ui">
     <div id="vial">
       <div class="glassbed"></div>
@@ -204,6 +231,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
     <div id="inputWrap"><input id="cmd" autocomplete="off" spellcheck="false" placeholder="say something aloud… (Enter)"></div>
     <div id="stopPill">● stop word · amber</div>
     <div id="getUp">get up</div>
+    <div id="pda"><div id="pdaClock"></div><div class="prow"><span class="pdaBtn" id="pdaCall">call her</span><span class="pdaBtn" id="pdaUp">get up</span></div></div>
     <div id="skip"><div id="skipClock">19:00</div><div id="skipNote"></div>
       <div id="gestures">
         <div class="gesture" data-s="endure"><b>keep still</b><span>hold the posture through the hours, whatever it costs</span></div>
@@ -222,6 +250,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
   <h4>the game inside the frame</h4>
   <div class="row" id="inners"></div>
   <div class="note">stillness: the urges and restlessness. weight: the approved weight (footrest) inside the frame: hold Space or the left button, balance with the mouse, Shift or the right button to shift your own weight; her attention, lines, calls and the end come from the frame.</div>
+  <h4>patience (the game inside: patience)</h4>
+  <label>the wait <select id="patMode"><option value="away" selected>she goes out (her_absence)</option><option value="forgotten">she stays and forgets you (time)</option></select></label>
+  <label>manner tempo <input type="range" id="patTempo" min="-2" max="2" step="1" value="0"><span id="patTempoV">0</span></label>
+  <label>her faces <input type="file" id="patFaces" accept="image/*" multiple style="width:170px"></label>
+  <div class="note">Nothing happens; do not call her. Thoughts of her come faint and brief: rest the attention on one to hold it (it keeps boredom and doubt down; held too long it turns to doubt). Doubts pull the attention and feed on it; idle thoughts crowd in as boredom grows; the door calms doubt and lets you hear her coming. Boredom at the top: a doze (any key wakes). Doubt at the top: the hand calls her (click the PDA to hang up). S: sit back on your heels / back in place. Her term: ritual and clinical name one; the others never say. Faces: files named by an ST label (approval0001.png …), never desire.</div>
   <h4>foot service (the game inside: service)</h4>
   <label>sole art <input type="file" id="soleFile" accept="image/*" style="width:170px"></label>
   <label>close-up height <input type="range" id="closeH" min="0.35" max="1" step="0.01" value="0.62"><span id="closeHV">0.62</span></label>
@@ -299,7 +332,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
   She is busy with her own thing; you are placed by her and told to stay. There is nothing to do but wait — and the body will not let you.<br>
   <b>The mouse is your attention.</b> An itch, numbness, a cramp rise at places of the screen: looking at one feeds it, listening to her lets it fade. <b>Click</b> an urge to relieve it — it makes a sound, and she may notice. <kbd>Space</kbd> through a cramp. Type and <kbd>Enter</kbd> to speak — only when she speaks to you.<br>
   Between the hours, choose how the body spends them. <kbd>Esc</kbd> stop word · <kbd>H</kbd> panel.
-  <div><span class="btn" id="go">begin</span></div>
+  <b>Patience</b> (P16c): she goes out and you wait, without calling her — hold on to the thoughts of her that pass, keep the doubts and the boredom down, and be in place when the door opens.<br>
+  <div><span class="btn" id="go">begin</span> <span class="btn" id="goPat">begin: patience</span></div>
 </div></div>
 
 <script>
@@ -831,6 +865,7 @@ const BODY_SFX = {
   flinch: () => { play('cloth', { g: 0.32, dest: A.body, rate: 1.15 }); SYN.joint({ g: 0.4 }); }, // P16b G2
 };
 function bodyNoise(kind, loud, visible, gross = false) {
+  if (patOn() && G.pat && visible) G.pat.lastRelief = G.t; // P16c patience: a movement leaves the body out of place a moment
   BODY_SFX[kind]?.();
   G.faultsRecent = G.faultsRecent.filter((x) => G.t - x < 40000);
   const cover = coverNow(), ears = herEars();
@@ -1005,6 +1040,502 @@ function drawProvocation(t) {
 }
 /* ================================================================ end of THE PROVOCATION */
 
+/* ================================================================ THE PATIENCE (P16c, round 1)
+   Patience (P16b §6.6; P15a's sources `her_absence` and `time`; P16 R.9 no duration, R.10 the moved goal). She goes out (or stays at her
+   work and forgets the commander) and nothing happens; the task is to wait without calling her. The body is the frame's (the urges,
+   restlessness, the knees); the mind is this game (author, 2026-11-28: her return, and a game of waiting with doubt; to keep from utter
+   boredom and from doubts too strong, keep thinking of her):
+   - boredom grows while nothing holds the mind (faster with the hours); idle thoughts crowd in as it grows; at the top the eyes close (a
+     doze: any key or click wakes);
+   - doubt grows with the hours (with a named term: hardly before it, fast once it is past), with every false sign (steps that pass, the PDA
+     buzzing, a voice in the corridor) and with every doubt the attention rests on; doubts pull the attention like an itch; at the top the
+     hand goes to the PDA and the call starts (hang up before it connects; once it has rung, she will see a missed call);
+   - a thought of her keeps both down: they come faint and brief, away from the attention, and are caught by resting the attention on one
+     (0.8 s); held too long (3.5 s) a thought of her turns into a doubt ("…how long ago was that?").
+   She comes back at a time nobody is told (a hash of the run, by her style; a named term for ritual and clinical), the door heard only once
+   it is open, unless the attention rests on the door (or her style announces her): then her steps a moment before. What she sees in that
+   moment counts (in place, easing off, sitting back, asleep, calling her); then her line, and the end or "one more hour" (R.10, by style).
+   No draw: every chance, time and pick of this game is a hash (fnv1a with the finaliser, as balance.html). ============================ */
+const patOn = () => S.inner === 'patience';
+const pfmix = (h) => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
+const ph = (k) => pfmix(fnv(`${S.seed}|patience|${S.style}|${k}`)) / 4294967296;
+const phr = (a, b, k) => a + ph(k) * (b - a);
+const phpick = (list, k) => list[Math.floor(ph(k) * list.length)];
+const PAT = {
+  // a real second, at level 0
+  bore: { grow: 0.011, perHour: 0.15, holding: 0.2, take: 0.32, drift: 0.035, wake: 0.42, skip: 0.15 },
+  doubt: { grow: 0.003, perHour: 0.006, pastTerm: 0.018, held: 0.2, live: 0.004, clock: 0.05, holding: 0.04, take: 0.12, steps: 0.12, buzz: 0.08, voice: 0.06, more: 0.25, woke: 0.12, called: 0.3 },
+  her: { every: [6000, 10500], life: 6500, rest: 800, turnAfter: 3500, boreSlow: 0.6, dist: [0.22, 0.4] },
+  doubtT: { every: [9000, 16000], v0: 0.15, grow: 0.02, focus: 0.25, calm: 0.12, pull: 2600, max: 3, flare: 0.15 },
+  drift: { from: 0.3, every: [4000, 8000], life: 7000, pull: 700 },
+  call: { ring: 1200, connect: 2600 },
+  warn: 2600, look: 900, settle: 2500, sitBack: 1200, sitNumb: 0.05, deep: 15000,
+};
+/* her ways: a named term (fiction minutes; 0 = none, R.9), when she comes back without one (a share of the whole wait), "one more hour"
+   (R.10: a share, only after a clean wait), whether her steps are heard, where she expected the commander to end up (0–1), her aim */
+const PAT_STYLE = {
+  neutral:      { term: 0,  ret: [0.35, 0.75], more: 0.15, announce: false, expect: 0.7,  aim: 'to have the order kept' },
+  affectionate: { term: 0,  ret: [0.25, 0.5],  more: 0,    announce: true,  expect: 0.85, aim: 'to come back to the commander waiting for her' },
+  playful:      { term: 0,  ret: [0.15, 0.9],  more: 0.3,  announce: false, expect: 0.5,  aim: 'to see how long the commander would last' },
+  possessive:   { term: 0,  ret: [0.5, 0.9],   more: 0.4,  announce: false, expect: 0.7,  aim: 'to make the commander’s time hers' },
+  cold:         { term: 0,  ret: [0.4, 0.95],  more: 0.25, announce: false, expect: 0.6,  aim: 'nothing beyond the wait itself' },
+  cruel:        { term: 0,  ret: [0.7, 1.0],   more: 0.55, announce: false, expect: 0.35, aim: 'to leave the commander waiting until something gave' },
+  clinical:     { term: 75, ret: [0, 0],       more: 0,    announce: false, expect: 0.7,  aim: 'to measure the wait' },
+  ritual:       { term: 60, ret: [0, 0],       more: 0,    announce: true,  expect: 0.9,  aim: 'the term kept to the minute' },
+};
+const PAT_LINES = {
+  neutral: { order: 'wait here. don’t move.', back: ['you waited. good.'], relief: ['I saw that.'], slack: ['up. properly.'], asleep: ['asleep. really.'], called: ['I said wait.'], missed: ['you called. why.'], more: ['one more hour.'], end: ['alright. up.'], remind: ['I know you’re there.'], up: ['I didn’t say up.'] },
+  affectionate: { order: 'wait for me. I won’t be long.', back: ['you waited for me.', 'there you are. still here.'], relief: ['it’s alright. back in place.'], slack: ['tired? come, back up.'], asleep: ['oh… you fell asleep.'], called: ['I’m coming, I’m coming.'], missed: ['you called? I’m here now.'], more: [''], end: ['come here. you did so well.'], remind: ['oh! I forgot you. I’m sorry.'], up: ['where are you going?'] },
+  playful: { order: 'don’t go anywhere~', back: ['still here? cute.'], relief: ['caught you~'], slack: ['comfy, are we?'], asleep: ['snoring on the job~'], called: ['miss me already?'], missed: ['a missed call~ needy.'], more: ['hmm. I think… another hour~'], end: ['okay, okay. up.'], remind: ['oh right. you.'], up: ['and where do you think you’re going?'] },
+  possessive: { order: 'you wait. for me. nobody else.', back: ['still where I left you.'], relief: ['you move when I say.'], slack: ['did I say rest?'], asleep: ['you sleep when I let you.'], called: ['you don’t call me. you wait.'], missed: ['you called. you couldn’t wait for me.'], more: ['longer. you’re mine to keep waiting.'], end: ['up. come.'], remind: ['I didn’t forget you. I never do.'], up: ['back. down.'] },
+  cold: { order: 'wait.', back: [''], relief: ['no.'], slack: ['posture.'], asleep: [''], called: ['don’t.'], missed: [''], more: ['longer.'], end: ['up.'], remind: ['…'], up: ['no.'] },
+  cruel: { order: 'stay. don’t move until I’m back. if I come back.', back: ['still here. how sad.'], relief: ['did I say move?'], slack: ['pathetic.'], asleep: ['asleep. you’ll pay for that.'], called: ['you called. now you wait longer.'], missed: ['a missed call. weak.'], more: ['one more hour. maybe two.'], end: ['get up. we’re not done tomorrow.'], remind: ['oh, you. keep waiting.'], up: ['sit down.'] },
+  clinical: { order: 'seventy-five minutes. I’ll be timing it.', back: ['seventy-five minutes. noted.'], relief: ['movement. noted.'], slack: ['posture lost. noted.'], asleep: ['asleep. noted.'], called: ['a call. noted.'], missed: ['a missed call. noted.'], more: [''], end: ['session over. noted: everything.'], remind: ['noted.'], up: ['abandoned. noted.'] },
+  ritual: { order: 'you will wait. one hour.', back: ['the hour is kept.'], relief: ['posture.'], slack: ['you were not released.'], asleep: ['you slept at your post.'], called: ['you were told to wait.'], missed: ['you reached for the PDA.'], more: [''], end: ['released.'], remind: ['you were not forgotten. wait.'], up: ['you were not released.'] },
+};
+/* her face on what she sees (P16c ruling 4: ST labels, never `desire`) */
+const PAT_FACE = { posture: 'approval', relief: 'disapproval', slack: 'annoyance', asleep: 'amusement', calling: 'annoyance', more: 'amusement', end: 'approval', up: 'anger' };
+const PAT_FACE_STYLE = { affectionate: { posture: 'joy', end: 'caring', asleep: 'caring', relief: 'caring' }, cruel: { posture: 'disappointment', asleep: 'disgust' }, cold: { posture: 'neutral', end: 'neutral', more: 'neutral' }, clinical: { posture: 'neutral', end: 'neutral' } };
+/* the thoughts (placeholders: the engine composes hers from her profile, her things in the room, her words of the day) */
+const PAT_THOUGHTS = {
+  her: ['her voice: “{order}”', 'the warmth her hand left on your shoulder', 'her scent, still in the room', 'her cup on the desk, half full', 'the way she says “commander”', 'she hums when she reads', 'the crease between her brows when she frowns', 'the sound of her boots on the stairs', 'her handwriting, small and slanting', 'how she laughs when she forgets herself'],
+  turned: ['…how long ago was that?', '…where is she now?', '…she said she wouldn’t be long.', '…who is she laughing with?'],
+  drift: ['the rota for tomorrow.', 'you’re hungry.', 'a crack in the ceiling. like a river.', 'count the floorboards. one. two…', 'the generator hums. it always hums.', 'the report you never filed.', 'what’s for supper.', 'a song you can’t place.'],
+  doubt: ['has she forgotten?', 'she’s with someone else.', 'she’s laughing about this somewhere.', 'what if she isn’t coming back?', 'call her. she wouldn’t mind.', 'nobody knows you’re here.', 'is this a test? are you failing it?', 'it’s been too long.'],
+};
+const patLines = (kind) => { const own = (PAT_LINES[S.style] ?? PAT_LINES.neutral)[kind]; return own ?? PAT_LINES.neutral[kind]; };
+const patClock = (min) => { const m = Math.floor(min), h = Math.floor(m / 60); return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`; };
+const patTempo = () => Number($('#patTempo').value);
+/* the timers of her return are kept across a phase's end (the frame drops the others there) */
+const pafter = (ms, fn) => G.timers.push({ at: G.t + ms, fn, keep: true });
+const patLast = () => S.phases - 1 + (G.pat?.extra ?? 0);
+/* a return time falls in a played part of an hour (the skipped part is the dark between phases): later in the skip → the next phase's start */
+function patSnap(min) {
+  const played = 60 * PLAYED_SHARE, off = min - S.start, i = Math.floor(off / 60), inP = off - i * 60, last = patLast();
+  if (i > last) return S.start + last * 60 + played - 1;
+  if (inP <= played - 0.5) return min;
+  return i + 1 > last ? S.start + i * 60 + played - 1 : S.start + (i + 1) * 60 + 0.6;
+}
+/* a later return pushes the marathon on by whole phases (the moved goal, a call that made her angry) */
+function patExtendTo(min) { const played = 60 * PLAYED_SHARE; while (min > S.start + patLast() * 60 + played - 1) G.pat.extra += 1; return patSnap(min); }
+function patFresh() {
+  const st = PAT_STYLE[S.style] ?? PAT_STYLE.neutral, total = S.phases * 60;
+  const ret = st.term ? st.term : total * phr(st.ret[0], st.ret[1], 'ret') * (1 - 0.12 * patTempo());
+  return { mode: $('#patMode').value, st, term: st.term, term0: st.term, from: S.start, retAt: 0, ret0: Math.max(6, ret), back: false, returning: false, warned: false, heardHer: false,
+    bore: 0, doubt: 0, warm: 0, holdingHer: false, thoughts: [], k: 0, nextHer: 2500, nextDoubt: 16000, nextDrift: 8000, extra: 0, beatCd: 0,
+    call: null, doze: null, sitBack: false, sitT: -1e9, lastRelief: -1e9, more: 0, ended: false, said: 0,
+    stats: { taken: 0, turned: 0, doubtsOutlasted: 0, doubtsFlared: 0, drifts: 0, dozes: 0, calls: 0, hungUp: 0, missed: 0, steps: 0, buzz: 0, voice: 0, seen: [], movedGoals: 0, sitBacks: 0, reliefsUnseen: 0, outcome: '' } };
+}
+function patBegin() {
+  G.pat = patFresh(); const P = G.pat;
+  P.retAt = patSnap(S.start + P.ret0);
+  if (P.mode === 'forgotten') setScore(Math.min(baseScore(), -1.2)); // she has forgotten the commander: her presence is `use`
+  $('#pdaCall').textContent = P.mode === 'away' ? 'call her' : 'remind her';
+  patSkipLabels();
+  for (const el of $('#thoughts').children) el.remove();
+}
+/* the entry: her order, then (away) she goes out */
+function patEntry() {
+  const P = G.pat, order = patLines('order');
+  setReply(`<span class="act">${P.mode === 'away' ? 'She looks down at you, then at the door.' : 'She points at the floor beside her chair, and goes back to her work.'}</span> <span class="speech">“${order}”</span>`, 0.5);
+  setTimeout(() => say(order, 'commander', { big: true }), 500);
+  if (P.mode !== 'away') return;
+  const dp = V().doorPan;
+  setTimeout(() => { play('creak', { g: 0.35, pan: V().herPan }); steps(4, V().herPan, dp, 0.35, 0.3, 0.5, true); }, 2400);
+  setTimeout(() => { play('door_open', { g: 0.4, pan: dp }); setTimeout(() => play('door_close', { g: 0.45, pan: dp }), 900); G.away = true; sense('She goes out. The door shuts.', 'door', 'base'); }, 4300);
+}
+/* ---------- the thoughts ---------- */
+function patSpawn(kind) {
+  const P = G.pat, k = ++P.k, W = innerWidth, H = innerHeight;
+  let x, y;
+  if (kind === 'her') { // away from the attention: it has to be reached
+    const a = ph(`hera|${k}`) * Math.PI * 2, d = phr(PAT.her.dist[0], PAT.her.dist[1], `herd|${k}`) * Math.hypot(W, H);
+    x = clamp(ATT.x + Math.cos(a) * d, 0.1 * W, 0.82 * W); y = clamp(ATT.y + Math.sin(a) * d * 0.7, 0.12 * H, 0.7 * H);
+  } else { x = phr(0.1, 0.82, `${kind}x|${k}`) * W; y = phr(0.14, 0.7, `${kind}y|${k}`) * H; }
+  const text = kind === 'her' ? phpick(PAT_THOUGHTS.her, `hert|${k}`).replace('{order}', patLines('order')) : phpick(PAT_THOUGHTS[kind], `${kind}t|${k}`);
+  const el = document.createElement('div'); el.className = `th ${kind}`; el.textContent = text; $('#thoughts').appendChild(el);
+  const w = el.offsetWidth, h = el.offsetHeight; x = clamp(x, 16, W - w - 24);
+  el.style.left = `${x}px`; el.style.top = `${y}px`;
+  const t = { kind, el, x: x + w / 2, y: y + h / 2, w, h, born: G.t, rest: 0, taken: false, heldFor: 0, alpha: 0, v: kind === 'doubt' ? PAT.doubtT.v0 : 0, seed: ph(`seed|${k}`) * 10 };
+  P.thoughts.push(t);
+  if (kind === 'doubt') noise({ dur: 0.7, f: 340, q: 0.5, gain: 0.012, attack: 0.3, pan: (t.x / W - 0.5) * 1.2, dest: A.body });
+  return t;
+}
+function patTake(t) {
+  const P = G.pat; t.taken = true; t.takenAt = G.t; t.heldFor = 0; t.el.classList.add('taken');
+  P.bore = Math.max(0, P.bore - PAT.bore.take); P.doubt = Math.max(0, P.doubt - PAT.doubt.take); P.warm = Math.min(1, P.warm + 0.35);
+  P.stats.taken += 1; P.lastTake = G.t;
+  // a thought of her quiets the nearest doubt
+  const near = P.thoughts.filter((q) => q.kind === 'doubt' && !q.dead).sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
+  if (near) near.v -= 0.3;
+  patChime((t.x / innerWidth - 0.5) * 1.2);
+}
+/* held too long, a thought of her turns: the longing becomes a doubt where it stood */
+function patTurn(t) {
+  const P = G.pat; t.kind = 'doubt'; t.taken = false; t.v = 0.45; t.el.className = 'th doubt turned'; t.el.textContent = phpick(PAT_THOUGHTS.turned, `turn|${P.k}|${P.stats.turned}`);
+  t.w = t.el.offsetWidth; P.stats.turned += 1;
+}
+function patPull(pull) {
+  const P = G.pat; if (!P || P.doze || P.back) return;
+  for (const t of P.thoughts) {
+    if (t.dead) continue;
+    if (t.kind === 'doubt' && t.v > 0.2) pull(t.x, t.y, (t.v - 0.2) * PAT.doubtT.pull);
+    if (t.kind === 'drift' && P.bore > PAT.drift.from) pull(t.x, t.y, (P.bore - PAT.drift.from) * PAT.drift.pull);
+  }
+  if (P.doubt > 0.5) { const r = $('#pda').getBoundingClientRect(); pull(r.left + r.width / 2, r.top + r.height / 2, (P.doubt - 0.5) * 1800); } // the hand wants the PDA
+}
+/* ---------- the loop ---------- */
+function patUpdate(dt) {
+  const P = G.pat, s = dt / 1000; if (!P || P.ended) return;
+  const waited = G.clockMin - P.from, hours = waited / 60;
+  if (!P.back && !P.returning) {
+    const msLeft = ((P.retAt - G.clockMin) / G.clockRate) * 1000;
+    if (P.onDoor) P.lastOnDoor = G.t;
+    if (!P.warned && msLeft <= PAT.warn) { P.warned = true; patSteps(); }
+    if (G.clockMin >= P.retAt) patReturn();
+  }
+  if (P.call && G.t - P.call.at >= PAT.call.connect) patConnected();
+  if (P.sitBack) G.numb = Math.max(0, G.numb - s * PAT.sitNumb);
+  if (P.doze) { if (!P.doze.deep && G.t - P.doze.at > PAT.deep) P.doze.deep = true; patThoughtsTick(dt, true); return; }
+  if (P.returning || P.back) { patThoughtsTick(dt, true); return; }
+  // what the attention rests on
+  const v = V(), door = { x: v.door[0] * innerWidth, y: v.door[1] * innerHeight };
+  P.onDoor = Math.hypot(ATT.x - door.x, ATT.y - door.y) < 0.09 * innerHeight + 30;
+  const r = $('#pda').getBoundingClientRect(); P.onPda = ATT.x > r.left - 18 && ATT.x < r.right + 18 && ATT.y > r.top - 18 && ATT.y < r.bottom + 18;
+  patThoughtsTick(dt, false);
+  // the mind
+  const past = P.term ? Math.max(0, waited - P.term) : 0;
+  P.bore += s * PAT.bore.grow * (1 + hours * PAT.bore.perHour) * (P.holdingHer ? PAT.bore.holding : 1) * (P.sitBack ? 1.2 : 1);
+  let dg = PAT.doubt.grow + (P.term ? 0 : PAT.doubt.perHour * hours) + (past > 0 ? PAT.doubt.pastTerm * (1 + past / 30) : 0) + (P.onPda ? PAT.doubt.clock : 0);
+  for (const t of P.thoughts) if (t.kind === 'doubt' && !t.dead) dg += t.focus ? PAT.doubt.held : PAT.doubt.live * t.v;
+  P.doubt += s * dg - (P.holdingHer ? s * PAT.doubt.holding : 0);
+  P.bore = clamp(P.bore, 0, 1); P.doubt = clamp(P.doubt, 0, 1); P.warm = Math.max(0, P.warm - s * 0.05);
+  if (P.bore >= 1) { patDoze(); return; }
+  if (P.doubt >= 1 && !P.call) { patCall(true); }
+  // the spawns (hashed intervals)
+  if (G.t >= P.nextHer) { patSpawn('her'); P.nextHer = G.t + phr(PAT.her.every[0], PAT.her.every[1], `herN|${P.k}`) * (1 + PAT.her.boreSlow * P.bore); }
+  if (G.t >= P.nextDoubt) { if (P.thoughts.filter((t) => t.kind === 'doubt' && !t.dead).length < PAT.doubtT.max) patSpawn('doubt'); P.nextDoubt = G.t + phr(PAT.doubtT.every[0], PAT.doubtT.every[1], `dN|${P.k}`) * (1 - 0.5 * P.doubt); }
+  if (P.bore > PAT.drift.from && G.t >= P.nextDrift) { patSpawn('drift'); P.nextDrift = G.t + phr(PAT.drift.every[0], PAT.drift.every[1], `drN|${P.k}`) * (1.6 - P.bore); }
+  // the heart, once doubt is up
+  P.beatCd -= dt;
+  if (P.doubt > 0.35 && P.beatCd <= 0) { patBeat(0.03 + 0.1 * P.doubt); P.beatCd = (1.15 - 0.5 * P.doubt) * 1000; }
+}
+function patThoughtsTick(dt, frozen) {
+  const P = G.pat, s = dt / 1000;
+  let holding = false;
+  for (const t of P.thoughts) {
+    if (t.dead) continue;
+    const age = G.t - t.born, focus = !frozen && Math.abs(ATT.x - t.x) < Math.max(60, t.w / 2 + 10) && Math.abs(ATT.y - t.y) < 34;
+    t.focus = focus;
+    if (frozen) { t.alpha -= s * 0.8; if (t.alpha <= 0) t.dead = true; continue; }
+    if (t.kind === 'her') {
+      if (!t.taken) {
+        t.rest = focus ? t.rest + dt : 0;
+        const rise = Math.min(1, age / 1200), fall = Math.min(1, Math.max(0, (PAT.her.life - age) / 1500));
+        t.alpha = 0.5 * rise * fall + (t.rest / PAT.her.rest) * 0.45;
+        if (t.rest >= PAT.her.rest) patTake(t); else if (age > PAT.her.life) t.dead = true;
+      } else if (focus) { holding = true; t.heldFor += dt; t.alpha = Math.min(1, t.alpha + s * 2); if (t.heldFor >= PAT.her.turnAfter) patTurn(t); }
+      else if (G.t - t.takenAt > 600) { t.alpha -= s * 0.35; if (t.alpha <= 0) t.dead = true; }
+    } else if (t.kind === 'doubt') {
+      t.v += s * (PAT.doubtT.grow * (1 + P.doubt) + (focus ? PAT.doubtT.focus : 0) - (P.holdingHer || P.onDoor ? PAT.doubtT.calm : 0));
+      t.alpha = Math.min(1, age / 900) * (0.3 + 0.65 * clamp(t.v, 0, 1));
+      if (t.v <= 0) { t.dead = true; P.stats.doubtsOutlasted += 1; }
+      else if (t.v >= 1) { t.dead = true; P.stats.doubtsFlared += 1; P.doubt = clamp(P.doubt + PAT.doubtT.flare, 0, 1); patFlare(t); }
+    } else if (t.kind === 'drift') {
+      const rise = Math.min(1, age / 1500), fall = Math.min(1, Math.max(0, (PAT.drift.life - age) / 2000));
+      t.alpha = 0.42 * rise * fall;
+      if (focus) { P.bore = Math.max(0, P.bore - s * PAT.bore.drift); P.warm = Math.max(0, P.warm - s * 0.1); if (!t.counted && (t.focusT = (t.focusT ?? 0) + dt) > 800) { t.counted = true; P.stats.drifts += 1; } }
+      if (age > PAT.drift.life) t.dead = true;
+    }
+  }
+  P.holdingHer = holding;
+  for (const t of P.thoughts) if (t.dead) t.el.remove();
+  P.thoughts = P.thoughts.filter((t) => !t.dead);
+}
+/* a doubt at its height: it fills the mind for a moment */
+function patFlare(t) {
+  const el = document.createElement('div'); el.className = 'th doubt flare'; el.textContent = t.el.textContent; $('#thoughts').appendChild(el);
+  el.style.left = `${(innerWidth - el.offsetWidth) / 2}px`; el.style.top = `${innerHeight * 0.36}px`;
+  patBeat(0.16); setTimeout(() => patBeat(0.14), 420);
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 900); }, 1900);
+}
+/* ---------- the doze ---------- */
+function patDoze() {
+  const P = G.pat; P.doze = { at: G.t, deep: false }; P.stats.dozes += 1;
+  sense('Your eyes close.', 'body', 'body');
+  bodyNoise('slump', 0.45, true);
+}
+function patWake() {
+  const P = G.pat; if (!P?.doze) return false;
+  P.doze = null; P.bore = PAT.bore.wake; P.doubt = clamp(P.doubt + PAT.doubt.woke, 0, 1); G.shake = 0.6; SYN.joint({ g: 0.6 });
+  sense('You jerk awake. How long were you out?', 'body', 'body');
+  return true;
+}
+/* ---------- the call (or, when she is in the room, a cough to remind her) ---------- */
+function patCall(involuntary) {
+  const P = G.pat; if (!P || P.call || P.back || P.returning || P.ended) return;
+  if (P.mode !== 'away') { patRemind(involuntary); return; }
+  P.call = { at: G.t, involuntary };
+  if (involuntary) { sense('Your hand is on the PDA before you decide. It is already calling her.', 'body', 'body'); P.doubt = 0.75; }
+  const id = P.call; play('pda_call', { g: 0.32, pan: -0.7 });
+  after(PAT.call.ring, () => { if (G.pat.call === id) play('pda_call', { g: 0.36, pan: -0.7 }); });
+}
+function patHangUp() {
+  const P = G.pat; if (!P?.call) return;
+  const rang = G.t - P.call.at >= PAT.call.ring; P.call = null; play('click', { g: 0.4, pan: -0.7 });
+  if (rang) { P.stats.missed += 1; sense('You hang up. It rang: she will see it.', [0.06, 0.74], 'body'); } else { P.stats.hungUp += 1; sense('You hang up before it rings.', [0.06, 0.74], 'body'); }
+  P.doubt = Math.min(P.doubt, 0.65);
+}
+function patConnected() {
+  const P = G.pat; P.call = null; P.stats.calls += 1; play('pda_ok', { g: 0.34, pan: -0.7 });
+  pafter(700, () => say(phpick(patLines('called'), `called|${P.stats.calls}`), 'commander', { at: [0.04, 0.62] }));
+  patAfterCall();
+}
+function patRemind(involuntary) {
+  const P = G.pat; P.stats.calls += 1;
+  sense(involuntary ? 'You clear your throat before you can stop it.' : 'You clear your throat.', 'body', 'body');
+  bodyNoise('speak', 0.5, false); G.att = 'watching'; G.attHold = 2500;
+  pafter(900, () => say(phpick(patLines('remind'), `remind|${P.stats.calls}`), 'commander'));
+  patAfterCall();
+}
+/* after a call she answered: by style she comes now, or makes it longer */
+function patAfterCall() {
+  const P = G.pat; P.doubt = PAT.doubt.called; P.term = 0;
+  if (['cruel', 'possessive', 'playful'].includes(S.style)) P.retAt = patExtendTo(Math.max(P.retAt, G.clockMin) + phr(30, 60, `angry|${P.stats.calls}`));
+  else P.retAt = patSnap(G.clockMin + phr(4, 9, `comes|${P.stats.calls}`));
+  P.warned = false;
+}
+/* ---------- false signs ---------- */
+function patPeaks(i) {
+  const len = S.phaseLen * 1000, n = 1 + (ph(`peaks|${i}`) < 0.55 ? 1 : 0);
+  for (let k = 0; k < n; k++) after(len * phr(0.15, 0.85, `peakAt|${i}|${k}`), () => patFalse(phpick(['steps', 'buzz', 'voice'], `peak|${i}|${k}`)));
+}
+function patFalse(kind) {
+  const P = G.pat; if (!P || P.back || P.returning || P.ended || G.phase !== 'loop') return;
+  if (Math.abs(((P.retAt - G.clockMin) / G.clockRate) * 1000) < 9000) return; // never on top of her real return
+  if (kind === 'steps') { falseAlarm(); P.stats.steps += 1; after(6400, () => { if (!G.pat.back) G.pat.doubt = clamp(G.pat.doubt + PAT.doubt.steps, 0, 1); }); }
+  else if (kind === 'buzz') { play('pda_msg', { g: 0.35, pan: -0.7 }); sense(P.mode === 'away' ? 'The PDA buzzes. A message. Not from her.' : 'Her PDA buzzes. She smiles at it, and types.', P.mode === 'away' ? [0.05, 0.7] : 'her', 'base'); P.stats.buzz += 1; P.doubt = clamp(P.doubt + PAT.doubt.buzz, 0, 1); }
+  else { steps(4, -0.6, 0.6, 0.06, 0.12, 0.46); after(1400, () => otherSay('…has anyone seen the commander?', 'room', 'the corridor')); P.stats.voice += 1; P.doubt = clamp(P.doubt + PAT.doubt.voice, 0, 1); }
+}
+/* ---------- her return ---------- */
+function patSteps() {
+  const P = G.pat; if (P.mode !== 'away') return;
+  const listening = P.st.announce || G.t - (P.lastOnDoor ?? -1e9) < 1200;
+  if (!listening) return;
+  P.heardHer = true; const dp = V().doorPan;
+  steps(5, dp * 0.1 - 0.6 * Math.sign(dp), dp, 0.05, 0.3, 0.45, true, 1500);
+  after(1100, () => sense('Steps in the corridor. Hers.', 'door', 'base'));
+}
+function patReturn() {
+  const P = G.pat; P.returning = true;
+  if (P.mode === 'away') {
+    play('door_open', { g: P.heardHer ? 0.4 : 0.18, pan: V().doorPan, lp: P.heardHer ? 0 : 1500 }); G.away = false;
+    sense(P.heardHer ? 'The door opens. She is back.' : 'She is back. You did not hear the door until it was open.', 'door', 'base');
+  } else { play('creak', { g: 0.3, pan: V().herPan }); sense('She looks up from her work. At you.', 'her'); }
+  G.att = 'watching'; G.attHold = 4500;
+  pafter(PAT.look, patSees);
+}
+function patSees() {
+  const P = G.pat;
+  const what = P.doze ? 'asleep' : P.call ? 'calling' : P.sitBack || G.t - P.sitT < PAT.sitBack ? 'slack' : G.t - P.lastRelief < PAT.settle || (G.speed ?? 0) > 450 ? 'relief' : 'posture';
+  P.stats.seen.push({ what, at: clockText(G.clockMin), waited: G.clockMin - P.from });
+  if (P.call) { P.call = null; P.stats.calls += 1; sense('Her PDA rings in her hand, in the doorway. She looks at it, then at you.', 'door', 'base'); }
+  if (P.doze) { P.doze = null; sense({ legs: 'Her foot nudges you awake.', floor: 'Her foot nudges you awake.', wall: 'A nudge from behind: you jerk awake.', her: 'Her foot nudges you awake.' }[S.view], 'body', 'body'); G.shake = 0.6; }
+  if (P.sitBack) { P.sitBack = false; }
+  patFace(what);
+  const line = what === 'posture' ? phpick(patLines('back'), `back|${P.more}`) : what === 'calling' ? phpick(patLines('called'), 'callingLine') : phpick(patLines(what), `${what}|${P.more}`);
+  pafter(700, () => say(line, 'commander'));
+  const more = what === 'posture' && P.more < 2 && ph(`more|${P.more}`) < P.st.more;
+  pafter(2600, () => (more ? patMore() : patEnd(what)));
+}
+/* R.10: "one more hour", and she goes out again (or back to her work) */
+function patMore() {
+  const P = G.pat; P.more += 1; P.stats.movedGoals += 1; patFace('more');
+  say(phpick(patLines('more'), `moreLine|${P.more}`), 'commander', { big: true });
+  P.doubt = clamp(P.doubt + PAT.doubt.more, 0, 1); P.bore = Math.max(P.bore, 0.2);
+  const hidden = ['cruel', 'possessive', 'playful'].includes(S.style); // "maybe two": no known end
+  P.term = hidden ? 0 : G.clockMin - P.from + 60;
+  P.retAt = patExtendTo(G.clockMin + (hidden ? phr(45, 100, `moreAt|${P.more}`) : 60) * (1 - 0.12 * patTempo()));
+  if (P.mode === 'away') {
+    const dp = V().doorPan;
+    pafter(2200, () => { steps(4, V().herPan, dp, 0.35, 0.3, 0.5, true); });
+    pafter(4200, () => { play('door_open', { g: 0.4, pan: dp }); setTimeout(() => play('door_close', { g: 0.45, pan: dp }), 900); G.away = true; sense('She goes out again. The door shuts.', 'door', 'base'); P.back = false; P.returning = false; P.warned = false; P.heardHer = false; });
+  } else pafter(2600, () => { sense('She goes back to her work.', 'her'); setScore(Math.min(baseScore(), -1.2)); P.back = false; P.returning = false; P.warned = false; });
+}
+function patEnd(what) {
+  const P = G.pat; P.ended = true; P.back = true; P.stats.outcome = what; P.endAt = G.clockMin;
+  G.phase = 'ending'; G.urges = []; G.cramp = null;
+  const line = phpick(patLines('end'), 'endLine');
+  setTimeout(() => { patFace('end'); say(line, 'commander', { big: true }); }, what === 'posture' ? 400 : 1400);
+  setTimeout(showDigest, 4600);
+}
+function patGetUp() {
+  const P = G.pat; if (!P || P.ended || G.phase !== 'loop') return;
+  if (P.doze) { patWake(); return; }
+  P.ended = true; P.stats.outcome = 'up'; P.endAt = G.clockMin; G.phase = 'ending'; G.urges = []; G.cramp = null;
+  play('cloth', { g: 0.4, dest: A.body }); SYN.joint({ g: 1 }); sense('You get up. Your knees take a while.', 'body', 'body');
+  if (P.mode === 'away' && !P.returning) { setTimeout(showDigest, 2600); return; }
+  patFace('up'); setTimeout(() => say(phpick(patLines('up'), 'upLine'), 'commander', { big: true }), 900); setTimeout(showDigest, 4200);
+}
+/* sitting back on the heels while she is out: the knees thank the commander; getting back in place takes a moment */
+function patSit() {
+  const P = G.pat; if (!P || P.ended || P.doze || G.phase !== 'loop') return;
+  if (!P.sitBack) { P.sitBack = true; P.stats.sitBacks += 1; sense('You sit back on your heels.', 'body', 'body'); bodyNoise('shift', 0.35, true); if (P.mode === 'away' && !P.returning) P.stats.reliefsUnseen += 1; }
+  else { P.sitBack = false; P.sitT = G.t; sense('Back in place.', 'body', 'body'); bodyNoise('shift', 0.4, true); }
+}
+/* ---------- the skip between phases ---------- */
+function patSkipLabels() {
+  const L = patOn()
+    ? { endure: ['keep still', 'wait through the hours in place, whatever it costs'], spare: ['ease off slowly', 'let the body settle a little at a time'], cheat: ['sit back while she is out', 'rest on your heels, and be back in place when she comes'], rest: [G.pat?.mode === 'forgotten' ? 'remind her' : 'call her', G.pat?.mode === 'forgotten' ? 'clear your throat' : 'the PDA: just once'] }
+    : { endure: ['keep still', 'hold the posture through the hours, whatever it costs'], spare: ['ease off slowly', 'let the body settle a little at a time'], cheat: ['move while she reads', 'shift and stretch whenever she is not looking'], rest: ['ask', 'a touch, a word: ask her for a moment'] };
+  for (const el of document.querySelectorAll('.gesture')) { const l = L[el.dataset.s]; el.querySelector('b').textContent = l[0]; el.querySelector('span').textContent = l[1]; }
+}
+function patResolveSkip(strategy) {
+  if (G.phase !== 'skip' || !G.skipShown || G.skipResolved) return;
+  G.skipResolved = true;
+  const P = G.pat, next = S.start + (G.phaseIdx + 1) * 60, inDoor = !P.back && P.retAt <= next + 1;
+  let text = '', held = true;
+  if (strategy === 'endure') {
+    held = ph(`skip|${G.phaseIdx}`) < Math.min(1, MAR.endure.base + MAR.endure.perLevel * S.level); G.numb = Math.min(0.9, G.numb + 0.3);
+    text = held ? 'The hours pass in a long, steady wait.' : 'The hours pass badly: the knees give, and you catch yourself.'; if (!held) G.ease = clamp(G.ease - MAR.failCost, 5, 100);
+  } else if (strategy === 'spare') { G.numb = Math.min(0.9, G.numb + 0.12); G.ease = clamp(G.ease - MAR.spareCost, 5, 100); text = 'You let the body settle a little at a time.'; }
+  else if (strategy === 'cheat') {
+    G.numb = 0.1; G.ease = clamp(G.ease + MAR.cheatRelief, 5, 100); P.stats.sitBacks += 1;
+    if (inDoor) { P.sitBack = true; text = 'You sit back on your heels in the dark — and when the light comes back, she is in the doorway.'; }
+    else { if (P.mode === 'away') P.stats.reliefsUnseen += 1; text = 'You sit back on your heels while she is out, and are back in place in time.'; }
+  } else text = P.mode === 'away' ? 'You call her.' : 'You clear your throat.';
+  if (inDoor) { P.retAt = next; P.warned = true; }
+  // the hours in the dark feed the mind too
+  const past = P.term ? Math.max(0, next - P.from - P.term) : 0;
+  P.bore = clamp(P.bore + PAT.bore.skip, 0, 0.95); P.doubt = clamp(P.doubt + (P.term ? (past > 0 ? 0.25 : 0.03) : 0.12), 0, 0.95);
+  G.stats.skips.push({ strategy, held, text, at: clockText(G.clockMin) });
+  $('#gestures').classList.remove('on'); $('#skipNote').textContent = text;
+  for (const t of P.thoughts) t.el.remove(); P.thoughts = [];
+  setTimeout(() => { $('#skip').classList.remove('on'); setTimeout(() => { $('#skip').style.display = 'none'; G.skipShown = false; beginPhase(G.phaseIdx + 1); if (strategy === 'rest') (P.mode === 'away' ? patConnected() : patRemind(false)); }, 1100); }, 2600);
+}
+/* ---------- sound ---------- */
+function patChime(pan = 0) {
+  if (!A.ctx || !S.sound) return; const ctx = A.ctx, t = ctx.currentTime;
+  for (const [f, g] of [[523.25, 0.022], [784, 0.012]]) { const o = ctx.createOscillator(), v = ctx.createGain(); o.type = 'sine'; o.frequency.value = f; v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(g, t + 0.04); v.gain.exponentialRampToValueAtTime(0.0001, t + 1.4); o.connect(v); chain(v, { pan, dest: A.body }); o.start(t); o.stop(t + 1.5); }
+}
+function patBeat(g) {
+  if (!A.ctx || !S.sound) return; const ctx = A.ctx, t = ctx.currentTime;
+  for (const [at, k] of [[0, 1], [0.22, 0.7]]) { const o = ctx.createOscillator(), v = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(62, t + at); o.frequency.exponentialRampToValueAtTime(40, t + at + 0.12); v.gain.setValueAtTime(0.0001, t + at); v.gain.exponentialRampToValueAtTime(g * k, t + at + 0.015); v.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.16); o.connect(v); v.connect(A.body); o.start(t + at); o.stop(t + at + 0.2); }
+}
+/* ---------- her face (P16c ruling 4: matched by the label a file name begins with; crossfaded; never `desire`) ---------- */
+const PAT_LABELS = ['admiration', 'amusement', 'anger', 'annoyance', 'approval', 'caring', 'confusion', 'curiosity', 'disappointment', 'disapproval', 'disgust', 'embarrassment', 'excitement', 'fear', 'gratitude', 'grief', 'joy', 'love', 'nervousness', 'neutral', 'optimism', 'pride', 'realization', 'relief', 'remorse', 'sadness', 'surprise'].sort((a, b) => b.length - a.length);
+const patFaces = {};
+function patFace(what) {
+  const label = (PAT_FACE_STYLE[S.style] ?? {})[what] ?? PAT_FACE[what] ?? 'neutral', pool = patFaces[label] ?? patFaces.neutral;
+  G.pat.face = label; if (!pool) return;
+  const src = phpick(pool, `face|${label}|${G.pat.stats.seen.length}`), img = $('#her'); if (img.dataset.src === src) return;
+  img.style.transition = 'opacity .3s'; img.style.opacity = '0';
+  setTimeout(() => { img.src = src; img.dataset.src = src; img.style.opacity = G.away ? '0' : '1'; setTimeout(() => { img.style.transition = ''; }, 320); }, 300);
+}
+/* ---------- drawing ---------- */
+function patRender(t) {
+  const P = G.pat, on = patOn() && P && (G.phase === 'loop' || G.phase === 'ending');
+  setStyle('#pda', 'display', on ? 'block' : 'none'); setStyle('#thoughts', 'opacity', G.phase === 'loop' ? '1' : '0');
+  if (!P || !patOn()) { setStyle('#patBore', 'opacity', '0'); setStyle('#patDoubt', 'opacity', '0'); setStyle('#patDoze', 'opacity', '0'); return; }
+  const live = G.phase === 'loop';
+  setStyle('#patBore', 'opacity', (live ? P.bore * 0.95 : 0).toFixed(3));
+  setStyle('#patBore', 'backdropFilter', `grayscale(${(P.bore * 0.85).toFixed(2)}) brightness(${(1 - P.bore * 0.18).toFixed(2)})`);
+  setStyle('#patDoubt', 'opacity', (live ? smooth(0.12, 1, P.doubt) : 0).toFixed(3));
+  setStyle('#patDoze', 'opacity', P.doze ? '0.94' : '0');
+  if (A.ctx && P.doze) A.world.frequency.setTargetAtTime(700, A.ctx.currentTime, 0.6);
+  // the PDA: the time waited, her term if she named one; brighter while the attention rests on it (the clock watched)
+  const waited = Math.max(0, (P.endAt ?? G.clockMin) - P.from), past = P.term && waited > P.term;
+  $('#pdaClock').innerHTML = `waited <b>${patClock(waited)}</b>${P.term ? ` <span class="${past ? 'past' : ''}">${past ? 'past' : 'of'} ${patClock(P.term)}</span>` : ''}`;
+  $('#pda').classList.toggle('watched', !!P.onPda && live);
+  $('#pda').classList.toggle('calling', !!P.call);
+  $('#pdaCall').textContent = P.call ? (G.t - P.call.at >= PAT.call.ring ? 'ringing… hang up' : 'calling… hang up') : P.mode === 'away' ? 'call her' : 'remind her';
+  $('#pda').style.setProperty('--pull', (live ? smooth(0.5, 1, P.doubt) * (0.6 + 0.4 * Math.sin(t * 5)) : 0).toFixed(3));
+  // the thoughts
+  for (const th of P.thoughts) {
+    const j = th.kind === 'doubt' && !S.reduced ? (1 + 3 * clamp(th.v, 0, 1)) : 0;
+    th.el.style.opacity = clamp(th.alpha, 0, 1).toFixed(3);
+    th.el.style.transform = `translate(${(Math.sin(t * 23 + th.seed) * j).toFixed(1)}px, ${(Math.cos(t * 19 + th.seed) * j * 0.6 - (G.t - th.born) / 900).toFixed(1)}px) scale(${th.kind === 'doubt' ? (1 + 0.35 * clamp(th.v, 0, 1)).toFixed(3) : th.taken ? 1.1 : 1})`;
+    th.el.classList.toggle('focus', !!th.focus);
+  }
+  // a thought of her held: a warm glow of her accent round the attention
+  if (P.holdingHer || P.warm > 0.05) {
+    const a = (P.holdingHer ? 0.35 : 0) + P.warm * 0.25, r = 60 + P.warm * 40;
+    const g = uctx.createRadialGradient(ATT.x, ATT.y, 0, ATT.x, ATT.y, r);
+    const col = getComputedStyle(document.documentElement).getPropertyValue('--her').trim() || '#8cc8f0';
+    const [rr, gg, bb] = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16));
+    g.addColorStop(0, `rgba(${rr},${gg},${bb},${(a * 0.5).toFixed(3)})`); g.addColorStop(1, `rgba(${rr},${gg},${bb},0)`);
+    uctx.fillStyle = g; uctx.beginPath(); uctx.arc(ATT.x, ATT.y, r, 0, Math.PI * 2); uctx.fill();
+  }
+  if (S.debug) $('#debug').textContent += `\npatience ${P.mode}  bore ${P.bore.toFixed(2)}  doubt ${P.doubt.toFixed(2)}  warm ${P.warm.toFixed(2)}  ${P.holdingHer ? 'HOLDING HER  ' : ''}${P.onDoor ? 'DOOR  ' : ''}${P.onPda ? 'CLOCK  ' : ''}${P.doze ? 'DOZE  ' : ''}${P.sitBack ? 'SAT BACK  ' : ''}\nher return at ${clockText(P.retAt)} (in ${patClock(Math.max(0, P.retAt - G.clockMin))})  term ${P.term ? patClock(P.term) : 'none'}  moved ${P.more}  phases ${patLast() + 1}  thoughts ${P.thoughts.map((q) => q.kind[0] + (q.kind === 'doubt' ? q.v.toFixed(1) : '')).join(' ')}`;
+}
+/* ---------- the digest (P16c ruling 5): what she perceived, against her expectation, her aim, at most two notable things, the body ---------- */
+function patDigest() {
+  const P = G.pat, s = P.stats, st = P.st, waited = Math.max(0, (P.endAt ?? G.clockMin) - P.from), out = s.outcome || G.stats.ended;
+  const SEEN = { posture: 'in place, as she had left the commander', relief: 'moving, easing off as she looked', slack: 'sitting back on the heels', asleep: 'asleep', calling: 'with the PDA in hand, calling her' };
+  const parts = [];
+  parts.push(P.mode === 'away'
+    ? `She told the commander to wait and went out${P.term0 ? `, for ${patClock(P.term0)}` : ', without saying for how long'}.`
+    : `She told the commander to wait and went back to her own work, and forgot the commander there${P.term0 ? ` (she had said ${patClock(P.term0)})` : ''}.`);
+  parts.push(`The commander waited ${patClock(waited)} of fiction time${s.movedGoals ? `; she moved the end ${s.movedGoals === 1 ? 'once' : 'twice'} ("one more hour")` : ''}.`);
+  if (s.calls) parts.push(P.mode === 'away' ? `The commander called her ${s.calls === 1 ? 'once' : `${s.calls} times`}, and she answered.` : `The commander cleared the throat to remind her ${s.calls === 1 ? 'once' : `${s.calls} times`}.`);
+  if (s.missed) parts.push(`She has ${s.missed === 1 ? 'a missed call' : `${s.missed} missed calls`} from the commander.`);
+  const came = P.mode === 'away' ? 'came back' : 'looked up from her work';
+  if (s.seen.length) parts.push(`${s.seen.length > 1 ? `Each time she ${came} she found the commander` : `When she ${came} she found the commander`} ${s.seen.map((x) => SEEN[x.what]).join(', then ')}.`);
+  if (out === 'up') parts.push(P.mode === 'away' && !P.returning ? 'The commander got up and left before she came back: she will come back to an empty floor.' : 'The commander got up in front of her, unreleased.');
+  if (out === 'stop') parts.push('The commander used the stop word.');
+  // against her expectation: what she perceived, weighed
+  const PEN = { posture: 0, relief: 0.3, slack: 0.4, asleep: 0.5, calling: 0.5 };
+  let q = 1 - Math.min(1, s.calls * 0.5) - s.missed * 0.2 - s.seen.reduce((a, x) => a + PEN[x.what], 0) + s.movedGoals * 0.05;
+  if (out === 'up') q = 0;
+  const vs = out === 'stop' ? null : q <= 0.2 ? 'a failure' : q >= st.expect + 0.2 ? 'better than she expected' : q <= st.expect - 0.25 ? 'worse than she expected' : 'about as she expected';
+  if (vs) parts.push(`For her it went ${vs}.`);
+  const breaker = ['cruel', 'playful'].includes(S.style), got = breaker ? q < 0.95 : q >= 0.7; // for her, anything she saw give counts
+  if (out !== 'stop') parts.push(breaker
+    ? (got ? `She meant it ${st.aim}, and something gave: she is satisfied.` : `She meant it ${st.aim}, and nothing gave: she will want it longer next time.`)
+    : `Her aim was ${st.aim}${got ? ', and she has it' : ', and she did not get it'}.`);
+  // notable things she perceived (at most two, by weight: its significance × how much it matters to her style; an unseen cheat is never one)
+  const cheatK = ['cruel', 'ritual', 'clinical'].includes(S.style) ? 1.5 : ['affectionate', 'playful'].includes(S.style) ? 0.5 : 1;
+  const notes = [];
+  if (s.seen.some((x) => x.what === 'asleep')) notes.push([0.85, 'finding the commander asleep']);
+  if (out === 'up' && !(P.mode === 'away' && !P.returning)) notes.push([0.9, 'the commander getting up unreleased']);
+  if (s.seen.some((x) => x.what === 'calling') || s.calls) notes.push([0.7, P.mode === 'away' ? 'the call' : 'being reminded']);
+  if (s.seen.some((x) => x.what === 'slack')) notes.push([Math.min(1, 0.55 * cheatK), 'catching the commander sitting back']);
+  if (s.seen.some((x) => x.what === 'relief')) notes.push([Math.min(1, 0.45 * cheatK), 'catching the commander moving']);
+  if (s.missed) notes.push([0.45, 'the missed call']);
+  if (s.movedGoals && s.seen.at(-1)?.what === 'posture') notes.push([0.6, 'the extra hour borne without a sign']);
+  notes.sort((a, b) => b[0] - a[0]);
+  const told = notes.filter(([w], i) => (i === 0 ? w >= 0.5 : ph(`note|${G.stats.skips.length}|${i}|${waited.toFixed(0)}`) < w)).slice(0, 2).map(([w, t]) => (w > 0.7 ? `she will make a point of ${t}` : `in passing, ${t}`));
+  if (told.length) parts.push(`${told.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()));
+  const body = [];
+  if (waited >= 90) body.push('the knees stiff, slow to straighten'); else if (waited >= 40) body.push('the knees aching');
+  if (G.numb > 0.6) body.push('one leg asleep');
+  if (P.doubt > 0.6) body.push('the breath quick and shallow');
+  if (P.bore > 0.7 || s.dozes) body.push('the eyes heavy');
+  parts.push(`Afterwards: ${body.length ? body.join(', ') : 'the commander rises slowly, blinking'}.`);
+  // only the commander knows
+  const you = [];
+  if (s.taken) you.push(`${s.taken} thought${s.taken > 1 ? 's' : ''} of her held on to`);
+  if (s.turned) you.push(`${s.turned} held too long, until ${s.turned > 1 ? 'they' : 'it'} turned to doubt`);
+  if (s.doubtsOutlasted) you.push(`${s.doubtsOutlasted} doubt${s.doubtsOutlasted > 1 ? 's' : ''} outlasted`);
+  if (s.doubtsFlared) you.push(`${s.doubtsFlared} that filled the mind`);
+  if (s.hungUp) you.push(`hung up before it rang ${s.hungUp === 1 ? 'once' : `${s.hungUp} times`}`);
+  if (s.dozes && !s.seen.some((x) => x.what === 'asleep')) you.push(`dozed off ${s.dozes === 1 ? 'once' : `${s.dozes} times`} unseen`);
+  if (s.reliefsUnseen) you.push(`sat back ${s.reliefsUnseen === 1 ? 'once' : `${s.reliefsUnseen} times`} while she was out`);
+  if (P.heardHer || s.seen.length && P.st.announce) you.push('heard her coming');
+  if (s.steps + s.buzz + s.voice) you.push(`${s.steps + s.buzz + s.voice} false sign${s.steps + s.buzz + s.voice > 1 ? 's' : ''} (steps, the PDA, a voice)`);
+  const best = Number(localStorage.getItem('alius.proto.patience.best') ?? 0);
+  if (out === 'posture' && waited > best) localStorage.setItem('alius.proto.patience.best', String(Math.round(waited)));
+  return { her: parts.join(' '), you: you.length ? `${you.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()) : '—', q, best: Math.max(best, out === 'posture' ? waited : 0) };
+}
+function patShowDigest() {
+  const P = G.pat, d = patDigest();
+  $('#sumBody').innerHTML = `<h4>for the scene (what she perceived)</h4><div class="prose">${d.her}</div>
+    <h4>only the commander knows</h4><div class="prose">${d.you}</div>
+    <h4>prototype facts</h4><div class="facts">style ${S.style} · ${P.mode} · ${S.view}${S.blind ? ' (blindfold)' : ''} · tempo ${patTempo()}<br>her first return planned at +${patClock(P.ret0)} · moved ${P.stats.movedGoals} · calls ${P.stats.calls} · missed ${P.stats.missed} · hung up ${P.stats.hungUp}<br>thoughts of her caught ${P.stats.taken} · turned ${P.stats.turned} · doubts outlasted ${P.stats.doubtsOutlasted} · flared ${P.stats.doubtsFlared} · idle followed ${P.stats.drifts} · dozes ${P.stats.dozes}<br>seen: ${P.stats.seen.map((x) => `${x.what} at ${x.at}`).join(', ') || '—'} · q ${d.q.toFixed(2)} · her face ${P.face ?? '—'}<br>longest clean wait (this browser): ${patClock(d.best)}</div>`;
+  $('#summary').style.display = 'block';
+}
+/* ================================================================ end of THE PATIENCE */
+
 /* ---------- the urges: the cursor is the commander's attention ---------- */
 const MOUSE = { x: innerWidth / 2, y: innerHeight / 2, down: false };
 function anchors() {
@@ -1016,6 +1547,7 @@ function anchors() {
   list.push({ x: v.door[0] * W, y: v.door[1] * H, r: 0.09 * H });
   for (const el of $('#senses').children) if (!el.dataset.gone && G.t - Number(el.dataset.born) < 4500) list.push({ x: Number(el.dataset.x) + 110, y: Number(el.dataset.y) + 10, r: 110 });
   for (const el of $('#hand').children) if (!el.classList.contains('gone')) { const r = el.getBoundingClientRect(); list.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, r: Math.max(90, r.width / 2 + 20) }); }
+  if (patOn() && G.pat) for (const t of G.pat.thoughts) if (t.kind === 'her' && t.taken) list.push({ x: t.x, y: t.y, r: Math.max(70, t.w / 2 + 16), her: true }); // P16c patience: a thought of her held is her
   return list;
 }
 /* the commander's attention: a point that follows the mouse with a little lag, and that a strong urge pulls toward itself (the body
@@ -1029,6 +1561,7 @@ function moveAttention(dt) {
   if (!(svcOn() && SV && SV.closeK > 0.3)) for (const u of G.urges) if (u.v > 0.3) pull(u.x, u.y, (u.v - 0.3) * (u.kind === 'itch' ? 5200 : 2600));
   if (G.cramp) pull(G.cramp.side < 0 ? 0.1 * innerWidth : 0.9 * innerWidth, 0.7 * innerHeight, 4200);
   if (provOn()) for (const p of G.prov?.live ?? []) if (!p.feint && p.v > 0.05) pull(p.x, p.y, p.v * PROV.pull[p.kind]); // P16b G2: her provocation pulls the attention
+  if (patOn()) patPull(pull); // P16c patience: doubts and idle thoughts pull the attention, and a high doubt the PDA
   ATT.vx += (fx - 13 * ATT.vx) * s; ATT.vy += (fy - 13 * ATT.vy) * s;
   // restlessness: the mouse's speed, smoothed. Moving the eyes and the head fast is the body moving: it ripples the frame, and kept up
   // for more than a moment the body fidgets (a rustle she may hear or see, like any relief). Slow, calm moves are free.
@@ -1196,6 +1729,7 @@ function runScript(entries, kind = 'call') {
 
 /* ---------- peaks of a phase: a call, a visitor, steps at the door, she leaves (in use), she dozes (late) ---------- */
 function planPeaks(i) {
+  if (patOn()) { patPeaks(i); return; } // P16c patience: only false signs
   const act = ACT(), len = S.phaseLen * 1000, last = i === S.phases - 1, h = fnv(`${S.seed}:${i}:${S.act}`) % 100;
   if (act.call) { G.call = { name: OTHERS.caller, heard: false }; runScript(exchangeScript(CALL.concat(CALL.slice(0, 3)), 2, [4, 7]), 'call'); }
   if (act.visitor) { G.visitor = { name: OTHERS.friend, heard: S.knows }; runScript(exchangeScript(CARDS.concat(CARDS), 3, [4, 7]), 'room'); }
@@ -1966,7 +2500,7 @@ function beginPhase(i) {
   if (W) W.restsPhase = 0;
   G.phase = 'loop'; G.phaseIdx = i; G.phaseT = 0;
   G.clockRate = (60 * PLAYED_SHARE) / S.phaseLen; // fiction minutes per real second while a phase plays
-  runScript(planScript(i));
+  if (!patOn()) runScript(planScript(i)); // P16c patience: she is out, or has forgotten the commander
   planPeaks(i);
   if (ACT().music) MUSIC.on = true;
 }
@@ -1982,21 +2516,22 @@ function updateLoop(dt) {
     const [a, b] = ACT().per; G.nextMark = G.t + rand(a, b) * 1000 * (G.att === 'busy' ? 1 : 0.5);
   }
   if (ACT().sleep) { G.asleepDepth = 0.5 + 0.5 * Math.sin(G.t / 9000); if (!G.nextBreath || G.t >= G.nextBreath) { sleepBreath(); G.nextBreath = G.t + rand(4800, 6200); } }
-  if (weightOn()) wUpdate(dt); else updateUrges(dt);
+  if (weightOn()) wUpdate(dt); else if (!(patOn() && G.pat?.doze)) updateUrges(dt); else { G.nextItch += dt; G.nextSwallow += dt; G.nextCramp += dt; } // P16c patience: asleep, the body waits
   if (svcOn()) svUpdate(dt);
   if (provOn()) provUpdate(dt);
+  if (patOn()) patUpdate(dt);
   // an unanswered question
   if (G.ask && G.t > G.ask.until) { G.ask = null; G.stats.missed += 1; if (G.step === 'with') say(pick(ST().silent), 'commander'); else { G.press = 0.8; G.footUpUntil = G.t + 2000; sense('Silence above you. A long one.', 'her'); } }
   // she came back and the commander was moving: seen at once
   baseTick();
-  if (G.phaseT >= S.phaseLen * 1000) endPhase();
+  if (G.phaseT >= S.phaseLen * 1000 && G.phase === 'loop' && !(patOn() && G.pat?.returning)) endPhase(); // P16c patience: not while she is in the doorway
 }
 function endPhase() {
   G.timers = G.timers.filter((x) => x.keep); G.ask = null;
   if (G.call && !ACT().call) { G.call = null; G.legsRest = 0; }
   if (G.visitor && !ACT().visitor) { G.visitor = null; }
   if (ACT().call) G.call = null; if (ACT().visitor) G.visitor = null;
-  if (G.phaseIdx >= S.phases - 1) { finish('done'); return; }
+  if (G.phaseIdx >= S.phases - 1 + (patOn() && G.pat ? G.pat.extra : 0)) { if (patOn() && G.pat && !G.pat.ended) { G.phase = 'loop'; G.phaseT -= 8000; G.pat.retAt = G.clockMin; return; } finish('done'); return; } // P16c patience: she always comes back
   startSkip();
 }
 
@@ -2024,6 +2559,7 @@ function updateSkip(dt) {
 }
 /* the engine's resolveSkip: one draw at most */
 function resolveSkip(strategy) {
+  if (patOn() && G.pat) { patResolveSkip(strategy); return; } // P16c patience
   if (G.phase !== 'skip' || !G.skipShown || G.skipResolved) return;
   G.skipResolved = true;
   const act = ACT();
@@ -2343,12 +2879,14 @@ function render(now, dt) {
   $('#inputWrap').classList.toggle('ask', !!G.ask);
   if (S.debug && svcOn() && SV) { $('#debug').textContent = `service ${SV.phase} act ${SV.act ?? '-'} want ${SV.want ?? '-'} dry ${SV.dry.toFixed(2)} dirt ${dirtLeft().toFixed(2)} close ${SV.closeK.toFixed(2)} next ${Math.round((SV.next - G.t) / 1000)}s\nher signals: ${herSignals().map((q) => `${q.motion}→${q.meaning}`).join('  ')}   grain ${herGrain() > 0 ? 'toes→heel' : 'heel→toes'}   kiss ${SS().kiss.join('–')} s   tempo ${SS().tempo}/s`; }
   else if (S.debug) $('#debug').textContent = `${G.phase} phase ${G.phaseIdx + 1}/${S.phases}  ${clockText(G.clockMin)}  presence ${G.step} (${G.score.toFixed(2)})  att ${G.att}${G.away ? '  AWAY' : ''}${G.call ? '  CALL' : ''}${G.visitor ? '  VISITOR' : ''}\nease ${G.ease.toFixed(0)}  numb ${G.numb.toFixed(2)}  cover ${coverNow().toFixed(2)}  ears ${herEars().toFixed(2)}  progress ${G.progress}/${ACT().total} ${ACT().unit}\nnoticed ${G.stats.noticed.length}  unnoticed ${G.stats.unnoticed}  endured ${G.stats.endured}  involuntary ${G.stats.involuntary}  asked ${G.stats.asked} answered ${G.stats.answered} missed ${G.stats.missed} breaches ${G.stats.breaches}`;
+  patRender(t); // P16c patience
 }
 function setReply(html, opacity = 1) { $('#reply').innerHTML = html; $('#reply').style.opacity = String(opacity); }
 
 /* ---------- the digest: what the scene that follows is told (her side: only what she perceived), and what only the commander knows ---------- */
 function showDigest() {
   G.phase = 'done'; MUSIC.on = false; for (const k of Object.keys(LOOPS)) loopOff(k);
+  if (patOn() && G.pat) { patShowDigest(); return; } // P16c patience: its own digest (ruling 5)
   const s = G.stats, act = ACT(), held = Math.max(0, G.clockMin - G.startMin), hh = Math.floor(held / 60), mm = Math.round(held % 60);
   const dur = `${hh ? `${hh} h ` : ''}${mm} min`;
   const where = weightOn() ? 'on all fours as her footrest' : { her: 'kneeling beside her chair', legs: 'kneeling under her desk', floor: 'kneeling by her bunk', wall: 'facing the wall' }[S.view];
@@ -2391,6 +2929,7 @@ const RIPPLES = [];
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (G.phase === 'loop' || G.phase === 'empty') finish('stop'); return; }
   if (typing(e.target)) { G.lastTyped = G.t; return; }
+  if (patOn() && G.pat && e.key !== 'h' && e.key !== 'H') { if (patWake()) return; if (e.key === 's' || e.key === 'S') { patSit(); return; } } // P16c patience
   if (provOn() && e.key !== 'h' && e.key !== 'H' && e.key !== ' ') provInput('key');
   if (e.key === ' ') { e.preventDefault(); G.spaceHeld = true; HOLD.on = true; }
   else if (e.key === 'Shift' && weightOn() && W) wRelief();
@@ -2399,12 +2938,13 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (e.key === ' ') { G.spaceHeld = false; if (!G.mouseHold) HOLD.on = false; } });
 addEventListener('mouseup', (e) => { if (e.button === 0) { G.mouseHold = false; if (!G.spaceHeld) HOLD.on = false; } });
 $('#stage').addEventListener('mousedown', (e) => {
-  if (e.target.closest('#inputWrap, #stopPill, .card, #skip, #getUp')) return;
+  if (e.target.closest('#inputWrap, #stopPill, .card, #skip, #getUp, #pda')) return;
   if (weightOn()) { if (e.button === 0) { G.mouseHold = true; HOLD.on = true; } else if (e.button === 2 && W) wRelief(); return; }
   if (MARK.on && e.button === 0) { markDown(e.clientX, e.clientY); return; }
   if (e.button === 0) G.mouseHold = true;
   if (svcOn() && SV && e.button === 0 && svDown(e.clientX, e.clientY)) return;
   if (provOn() && provInput('click')) return;
+  if (patOn() && G.pat && patWake()) return; // P16c patience: a click wakes
   if (e.button === 0) relieveAt(e.clientX, e.clientY);
 });
 $('#stage').addEventListener('contextmenu', (e) => e.preventDefault());
@@ -2425,6 +2965,11 @@ $('#stopPill').addEventListener('click', () => finish('stop'));
 $('#getUp').addEventListener('click', getUp);
 for (const el of document.querySelectorAll('.gesture')) el.addEventListener('click', () => resolveSkip(el.dataset.s));
 $('#againBtn').addEventListener('click', begin);
+$('#goPat').addEventListener('click', () => { patPick(); $('#start').style.display = 'none'; begin(); }); // P16c patience
+$('#pdaCall').addEventListener('click', () => { if (!G.pat || G.phase !== 'loop') return; if (patWake()) return; if (G.pat.call) patHangUp(); else patCall(false); });
+$('#pdaUp').addEventListener('click', () => patGetUp());
+$('#patTempo').addEventListener('input', () => { $('#patTempoV').textContent = $('#patTempo').value; });
+$('#patFaces').onchange = () => { for (const f of $('#patFaces').files) { const n = f.name.toLowerCase(), l = PAT_LABELS.find((x) => n.startsWith(x)); if (l) (patFaces[l] ??= []).push(URL.createObjectURL(f)); } };
 $('#go').addEventListener('click', () => { $('#start').style.display = 'none'; begin(); });
 
 /* ---------- phases ---------- */
@@ -2436,8 +2981,10 @@ function begin() {
   G = fresh(); setScore(baseScore()); W = wFresh(); SV = svcOn() ? svFresh() : null; if (SV && $('#soleArt').dataset.own !== '1') $('#soleArt').src = $('#raisedArt').src || ASSETS.her; if (svcOn()) S.view = 'legs'; $('#cracks').replaceChildren(); cracks.length = 0; HOLD.on = false;
   $('#summary').style.display = 'none'; $('#getUp').style.display = 'none'; $('#skip').style.display = 'none'; $('#skip').classList.remove('on');
   G.phase = 'entry'; G.entryT = 0;
+  patSkipLabels(); if (patOn()) patBegin(); // P16c patience
   const entry = weightOn() ? 'She points at the floor before her chair, and when you are down on all fours she settles her feet on your back and leans back.' : { her: 'She points at the floor beside her chair without looking up.', legs: 'She pushes her chair back, points under the desk, and pulls the chair in again once you are there.', floor: 'She points at the floor by her bunk. "Down. Eyes down."', wall: 'She turns you to face the wall by the shoulder, and goes back to her chair.' }[S.view];
   setReply(`<span class="act">${entry}</span>${S.stay ? ' <span class="speech">“Stay.”</span>' : ''}`, 0.5);
+  if (patOn()) patEntry(); // P16c patience: her order, and she goes out
   updatePresenceNote();
 }
 function updatePresenceNote() { const sc = baseScore(), st = stepOf(sc); $('#presenceNote').textContent = `derived presence: ${STEP_NOTE[st]} (${sc.toFixed(2)})`; }
@@ -2449,7 +2996,7 @@ function frame(now) {
   if (G.phase === 'entry' || G.phase === 'skip' || G.phase === 'ending') { G.nextItch += dt; G.nextSwallow += dt; G.nextCramp += dt; if (SV) SV.next += dt; }
   for (let i = G.timers.length - 1; i >= 0; i--) if (G.t >= G.timers[i].at) { const x = G.timers[i]; G.timers.splice(i, 1); x.fn(); }
   switch (G.phase) {
-    case 'entry': G.entryT += dt; if (G.entryT > 2200) beginPhase(0); break;
+    case 'entry': G.entryT += dt; if (G.entryT > (patOn() ? 5600 : 2200)) beginPhase(0); break;
     case 'loop': updateLoop(dt); break;
     case 'skip': updateSkip(dt); break;
     case 'empty': updateUrges(dt * 0.6); G.clockMin += (G.clockRate * dt) / 1000; if (G.t >= G.foundAt) found(); break;
@@ -2473,7 +3020,9 @@ function frame(now) {
 function optRow(host, items, get, set) {
   host.replaceChildren(...items.map((k) => { const b = document.createElement('button'); b.className = 'opt' + (get() === k ? ' on' : ''); b.textContent = k; b.onclick = () => { set(k); optRow(host, items, get, set); }; return b; }));
 }
-optRow($('#inners'), ['stillness', 'weight', 'service', 'provocation'], () => S.inner, (k) => { S.inner = k; if (k === 'provocation') { S.view = 'floor'; optRow($('#views'), Object.keys(VIEWS).filter((q) => q !== 'footrest'), () => S.view, (q) => { S.view = q; $('#viewNote').textContent = VIEWS[q].note; }); } if (k === 'service') { S.view = 'legs'; optRow($('#views'), Object.keys(VIEWS).filter((q) => q !== 'footrest'), () => S.view, (q) => { S.view = q; $('#viewNote').textContent = VIEWS[q].note; }); } });
+const patPick = () => { S.inner = 'patience'; S.view = 'her'; optRow($('#inners'), ['stillness', 'weight', 'service', 'provocation', 'patience'], () => S.inner, innerSet); optRow($('#views'), Object.keys(VIEWS).filter((q) => q !== 'footrest'), () => S.view, (q) => { S.view = q; $('#viewNote').textContent = VIEWS[q].note; }); $('#viewNote').textContent = V().note; };
+function innerSet(k) { if (k === 'patience') { patPick(); return; } S.inner = k; if (k === 'provocation') { S.view = 'floor'; optRow($('#views'), Object.keys(VIEWS).filter((q) => q !== 'footrest'), () => S.view, (q) => { S.view = q; $('#viewNote').textContent = VIEWS[q].note; }); } if (k === 'service') { S.view = 'legs'; optRow($('#views'), Object.keys(VIEWS).filter((q) => q !== 'footrest'), () => S.view, (q) => { S.view = q; $('#viewNote').textContent = VIEWS[q].note; }); } }
+optRow($('#inners'), ['stillness', 'weight', 'service', 'provocation', 'patience'], () => S.inner, innerSet);
 optRow($('#views'), Object.keys(VIEWS).filter((k) => k !== 'footrest'), () => S.view, (k) => { S.view = k; $('#viewNote').textContent = VIEWS[k].note; });
 $('#viewNote').textContent = V().note;
 optRow($('#legVar'), ['planted', 'crossed'], () => S.legVar, (k) => { S.legVar = k; });
