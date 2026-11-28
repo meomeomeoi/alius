@@ -29,29 +29,33 @@ Origin: the P16b planning session of 2026-11-27 (author, ruling 1): these games 
 17. **`ticklish` is a level (author, 2026-11-28: A, "a little flavour").** An optional COMMANDER FILE detail with four steps: not / a little / very / unbearably; in stillness under provocation a tickle grows ×1 / ×1.25 / ×1.45 / ×1.8 (`her_activity.html`, `PROV.ticklish`), and the first tickle that breaks through on a very or unbearably ticklish commander gets her line by style (`PROV_TICKLISH`). No places, nothing beyond this game. The ported `src/ui/scene/instruments/activity/provocation.ts` still reads a checkbox that is always unchecked: the port replaces `PROV.ticklish` with the table and its `#ticklish` with the commander's level (an absent detail = not ticklish, byte-identical).
 18. **`flatulence` in the two games, as built (author, 2026-11-28; approved: saturation.html after rounds 1–2, throne.html after round 1).** A buzz you cannot mistake (round 2: a band of noise did not read), a narration line, at most once a session by style (regal at a small share, as a favour she expects thanks for, typed); in the scent game the air at the face turns thick for 9 s and the commander breathes it in, coughs, takes the mouth or holds it out; on the throne it is felt through the back, the smell a moment later, a flinch to hold down and a visitor who hears it. Normative sections in `docs/prototypes/README.md` (the `saturation.html` and `throne.html` additions).
 19. **Balance is the tray in her service (author, 2026-11-28: scheme A; `balance.html` approved after rounds 1–3).** Not weight.html again: the commander kneels and holds her tray (two axes, the mouse as the hands under it, toward the weight); she and her visitors set things down (never on another), take them, pour, press its edge or feint, her hand's shadow the warning; the liquids keep level, slosh and spill, past a steep tilt things slide and fall; a level tray does not tire the arms (author); a grace of 1.6 s at the start (author); drawn as a walnut tray with brass and real glassware (author). The visitors' talk with her is generated in the extension, as in every game where others talk with her (author). Its normative section is in `docs/prototypes/README.md`; **the port copies `balance.html` word for word** (ruling 6).
-
 20. **Her mental superiority (author, 2026-11-28; `briefing.html`, `debate.html`, `debate_throne.html` approved).** Sparring put the commander in place by the body; these do it by the mind, so that a clever holder (above all `regal`) can prove her superiority with facts the commander lost, not only with what the commander chose to yield. A new soldier stat **`intellect` 1–10**; the commander's wits on the same scale are `insight` + `cunning`; the gap decides how she plays (and, from +2, her abilities: pre-emption, the commander's words quoted back, checkmate); the commander's mind hardly grows (practice gives small things: time, hints). Two games: **the briefing** (memory, light: she reads once, the commander assembles, she recites; her span `intellect` + 1) and **the debate** (typed; the model never decides who is right: it answers structural questions the engine checks, anonymous and symmetric, a move proven by a quote, the weak reading by default; the engine keeps a board of points; the room's witnesses judge by their values; the starts "you said it", from the throne, on her terms; the ends the consequence, the formula, the chair, the tally). Both end with the digest shown (ruling 5). The design and the author's choices: `docs/drafts/2026-11-28-debate.md`; normative sections in `docs/prototypes/README.md`; **the ports copy the files word for word** (ruling 6).
 
 ## Where the prototype rounds stand (2026-11-28; for the next session)
 
 Approved and normative (sections in `docs/prototypes/README.md`): **`foot_care.html`** (massage with her tempo and cream, bare feet; rulings 2–4, 7), **`sparring.html`** (the timing duel, calibrated; ruling 10), **`headlock.html`** (the hold of breath + saturation with its three stances and the motive; rulings 14–15), **`strokes.html`** (the interactive strokes, scheme B: hear, brace, damp, name; pulling away on X; ruling 16), `ticklish` in `her_activity.html` (a level; ruling 17), `flatulence` in `saturation.html` and on the throne (ruling 18), **`balance.html`** (the tray in her service; ruling 19), **`briefing.html`**, **`debate.html`** and **`debate_throne.html`** (her mental superiority; ruling 20). Decided without a prototype: her finishers (ruling 11, `docs/drafts/2026-11-28-sparring-finishers.md`), the digest (rulings 5, 14), `flatulence` (rulings 12–13), the bout and its hold in one slot (ruling 9), a slot from another woman (ruling 8).
 
-**Next (author):** order from memory, patience, the edge, reading her (with rock-paper-scissors read by her habits, `wagerGames`). Foot care's further steps (footwear with a matched pair of pictures, drying, nails) wait for a later round. The spec's **Rulings of the planning session** and the plan (format of `docs/plans/2026-11-27-p16b-service-craft.md`, with the memory check) are written once the rounds are done.
+**Next (author):** patience, the edge, reading her (with rock-paper-scissors read by her habits, `wagerGames`). Foot care's further steps (footwear with a matched pair of pictures, drying, nails) wait for a later round. The spec's **Rulings of the planning session** and the plan (format of `docs/plans/2026-11-27-p16b-service-craft.md`, with the memory check) are written once the rounds are done.
 
 ## What moved here
 
 1. **Tempo** (P16b §6.2): massage, foot care, licking; keep her tempo, judged only by her tells (her expectation profile's "how").
 2. **Balance** (§6.3): her thing or a tray in the hands, a load on the back or the head; keep a marker centred while she pulls and pushes.
-3. **Order from memory** (§6.4): her routine said once, repeated later in order.
-4. **Patience** (§6.6): nothing happens; do not press "call her"; the fiction time grows.
-5. **The edge** (§6.7, `denial` only): a bar rises with her actions; keep it under a line with breath and focus inputs.
-6. **Reading her** (§6.8): choose the next act from her tells alone.
-7. **The escape from the sparring hold** (§9): timing against her grip, the commander's strength and `stillness` (P16b builds the hold itself with the tap as the way out).
-8. **The interactive strokes** (P16 §R.2): implement × target × posture, the flinch impulse on posture points, the count aloud, rules of conduct, marks by implement and `her_marks`.
-9. **The further steps of foot care** (P16b §8): unlacing, massage, drying, nails, cream, each judged against her expectation profile; the gestures for kneel / go / look at me in her foot language.
-10. **`ticklish`** (P16b §6.1), an optional COMMANDER FILE detail, if stillness under provocation wants it.
+3. **Patience** (§6.6): nothing happens; do not press "call her"; the fiction time grows.
+4. **The edge** (§6.7, `denial` only): a bar rises with her actions; keep it under a line with breath and focus inputs.
+5. **Reading her** (§6.8): choose the next act from her tells alone.
+6. **The escape from the sparring hold** (§9): timing against her grip, the commander's strength and `stillness` (P16b builds the hold itself with the tap as the way out).
+7. **The interactive strokes** (P16 §R.2): implement × target × posture, the flinch impulse on posture points, the count aloud, rules of conduct, marks by implement and `her_marks`.
+8. **The further steps of foot care** (P16b §8): unlacing, massage, drying, nails, cream, each judged against her expectation profile; the gestures for kneel / go / look at me in her foot language.
+9. **`ticklish`** (P16b §6.1), an optional COMMANDER FILE detail, if stillness under provocation wants it.
 
 Each game maps to a P16b discipline, can be switched off in SYS › Scene and reads its numbers from the engine (P15b `bendRow` where it has a style row). Plan: to be written after P16b is implemented.
+
+## Later, maybe (author, 2026-11-28)
+
+Set aside, not planned: they may come back one day, or not. Nothing in the plan builds them.
+
+- **Order from memory** (P16b §6.4: her routine said once, repeated later in order). Skipped (author, 2026-11-28): the briefing (ruling 20) already plays memory against her.
 
 ## Interfaces already provided by P16b (implemented — use, do not rebuild)
 
