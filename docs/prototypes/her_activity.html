@@ -1070,6 +1070,8 @@ const PAT = {
   drift: { from: 0.3, every: [4000, 8000], life: 7000, pull: 700 },
   call: { ring: 1200, connect: 2600 },
   warn: 2600, look: 900, settle: 2500, sitBack: 1200, sitNumb: 0.05, deep: 15000,
+  // round 2 (author: the itches grew and burst with nothing to rest on while she is out): a thought of her calms them, held and as its warmth lasts
+  itchCalm: { holding: 0.14, warm: 0.12 },
 };
 /* her ways: a named term (fiction minutes; 0 = none, R.9), when she comes back without one (a share of the whole wait), "one more hour"
    (R.10: a share, only after a clean wait), whether her steps are heard, where she expected the commander to end up (0–1), her aim */
@@ -1547,7 +1549,7 @@ function anchors() {
   list.push({ x: v.door[0] * W, y: v.door[1] * H, r: 0.09 * H });
   for (const el of $('#senses').children) if (!el.dataset.gone && G.t - Number(el.dataset.born) < 4500) list.push({ x: Number(el.dataset.x) + 110, y: Number(el.dataset.y) + 10, r: 110 });
   for (const el of $('#hand').children) if (!el.classList.contains('gone')) { const r = el.getBoundingClientRect(); list.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, r: Math.max(90, r.width / 2 + 20) }); }
-  if (patOn() && G.pat) for (const t of G.pat.thoughts) if (t.kind === 'her' && t.taken) list.push({ x: t.x, y: t.y, r: Math.max(70, t.w / 2 + 16), her: true }); // P16c patience: a thought of her held is her
+  if (patOn() && G.pat) for (const t of G.pat.thoughts) if (t.kind === 'her') list.push({ x: t.x, y: t.y, r: Math.max(70, t.w / 2 + 16), her: true }); // P16c patience: a thought of her held is her
   return list;
 }
 /* the commander's attention: a point that follows the mouse with a little lag, and that a strong urge pulls toward itself (the body
@@ -1608,7 +1610,7 @@ function updateUrges(dt) {
     u.focus = focus; if (focus) G.feeding = true;
     if (u.kind === 'itch') {
       if (serving) u.v -= s * 0.08; // serving her takes the whole attention: the itch fades
-      else u.v += s * (0.026 * (1 + low) + (focus ? 0.2 : 0) - (lis && !focus && u.v < 0.85 ? 0.1 : 0));
+      else u.v += s * (0.026 * (1 + low) + (focus ? 0.2 : 0) - (lis && !focus && u.v < 0.85 ? 0.1 : 0) - (patOn() && G.pat && !focus ? PAT.itchCalm.warm * G.pat.warm + (G.pat.holdingHer ? PAT.itchCalm.holding : 0) : 0)); // P16c patience round 2: thinking of her calms the body
       if (u.v <= 0) { u.dead = true; G.stats.endured += 1; }
       if (u.v >= 1) { u.dead = true; G.stats.involuntary += 1; G.ease -= 8; sense('The itch wins: your hand moves before you decide.', 'body', 'body'); bodyNoise('scratch', 0.55, true); }
     } else if (u.kind === 'swallow') {
