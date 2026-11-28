@@ -148,7 +148,7 @@ body.marking #stage { cursor: crosshair; }
 </div>
 <div id="markPrompt"></div>
 <div id="start"><div class="box">
-  <h2>the edge · prototype · round 4</h2>
+  <h2>the edge · prototype · round 5</h2>
   She has the commander under her rule of permission. Her hand brings the body up toward <b>her line</b> (the bar at the left) and she wants it close — but over it without her word is the slip.<br>
   <kbd>Space</kbd> breathe through it (the air runs out). <b>The mouse is your attention</b>: on her hand it climbs, away from it it slows; when she says "look at me", look at her. <kbd>A</kbd> ask her — near the edge. If she says yes, she counts: go over on her "now", not before, not after.<br>
   <kbd>Esc</kbd> stop word · <kbd>H</kbd> panel.
@@ -192,7 +192,8 @@ const ATTN = { hand: 1.35, face: 1.15, away: 0.82 };  // the attention's weight 
 const BREATH = { k: 0.45, max: 5, refill: 0.6, gasp: 0.05 }; // a held breath: the climb × k, for max s (+10 % a composure level), refilled at refill × time; run out: a gasp, L + gasp
 const PER_COMP = 0.06, PER_TOL = 0.05; // the climb − 6 % a composure level, − 5 % a tolerance level
 const COUNT_MS = 900, WINDOW = 3.2;  // her count's step; the window after her "now" (s)
-const LOOK = { hold: 4, grace: 1.2 }; // "look at me": hold the attention on her face this long; a grace to get there
+const LOOK = { hold: 4, grace: 2.5, away: 0.9, widen: 1.25 }; // "look at me": hold the attention on her face this long; a grace to get there; round 5 (author: she scolded at once):
+// a fault only once the attention has been off her face `away` s in a row after the grace; her face's zone is `widen` × larger while she asks
 const ASK_FROM = 0.55;            // asking under this is "already?"
 /* her ways: her stroke's period (s), her target (where she wants L), how long she holds it there (s), how long she lets it fall (s), the
    share of a rush (a sudden fast stretch) and of a feint (her hand stops a moment and goes on), how many edges she wants, her share of
@@ -452,7 +453,8 @@ function zonesNow() {
 function zoneOfAttention() {
   const Z = zonesNow(), inside = (z) => Math.hypot(...inEllipse(ATT.x - z.x, ATT.y - z.y, z)) < 1;
   if (Z.hand.some(inside)) return 'hand';
-  if (Z.face.some(inside)) return 'face';
+  const insideFace = (z) => Math.hypot(...inEllipse(ATT.x - z.x, ATT.y - z.y, z)) < (G && G.look ? LOOK.widen : 1);
+  if (Z.face.some(insideFace)) return 'face';
   return 'away';
 }
 /* the zone marker (prototype tool, foot service's): press on a zone's centre, drag toward a corner for its width and height, the wheel turns
@@ -521,7 +523,7 @@ function step(dt) {
   if (G.look && (G.count || G.window)) G.look = null;
   if (G.look) {
     const lk = G.look;
-    if (G.t > lk.at + LOOK.grace) { if (zone === 'face') lk.onFor += dt; else if (!lk.faulted) { lk.faulted = true; G.tally.lookFaults++; say(line('looked')); setFace(faceOf('looked')); } }
+    if (G.t > lk.at + LOOK.grace) { if (zone === 'face') { lk.onFor += dt; lk.awayFor = 0; } else { lk.awayFor = (lk.awayFor ?? 0) + dt; if (lk.awayFor >= LOOK.away && !lk.faulted) { lk.faulted = true; G.tally.lookFaults++; say(line('looked')); setFace(faceOf('looked')); } } }
     if (G.t >= lk.until) G.look = null;
   }
   // her count and her window
@@ -646,7 +648,7 @@ function frame(now) {
     }
     if (G.look) for (const z of Z.face) { // her face asks for the eyes: a faint ring of her accent round its zone
       const k = 0.5 + 0.5 * Math.sin(now / 200);
-      cx.strokeStyle = `rgba(255,158,199,${(0.25 + 0.25 * k).toFixed(3)})`; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(z.x, z.y, z.rx * 1.08, z.ry * 1.08, z.rot ?? 0, 0, Math.PI * 2); cx.stroke();
+      cx.strokeStyle = `rgba(255,158,199,${(0.25 + 0.25 * k).toFixed(3)})`; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(z.x, z.y, z.rx * LOOK.widen, z.ry * LOOK.widen, z.rot ?? 0, 0, Math.PI * 2); cx.stroke();
     }
   }
   drawZones();
