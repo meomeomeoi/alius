@@ -103,6 +103,10 @@ body.reduced .her-line .ch { animation: none; opacity: 1; }
 #level .tol { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,250,230,.7); }
 #level .bub { position: absolute; top: 3px; width: 34px; height: 14px; margin-left: -17px; border-radius: 7px; background: rgba(255,252,236,.92); box-shadow: 0 0 8px rgba(255,250,220,.8); }
 #level.off .tol { background: rgba(120,60,10,.6); }
+/* the digest: what the scene that follows is told (P16c ruling 5), shown in the prototype (author) */
+#digest { position: absolute; left: 50%; transform: translateX(-50%); bottom: 110px; width: min(980px, 58vw); padding: 14px 18px; border-radius: 14px; background: rgba(14,12,20,.86); border: 1px solid var(--line); backdrop-filter: blur(12px); display: none; z-index: 9; }
+#digest .t { font: 10px "IBM Plex Mono", monospace; letter-spacing: .16em; color: var(--dim); margin-bottom: 8px; }
+#digest .b { font: 14.5px/1.5 Inter, sans-serif; color: var(--ink); }
 /* ---------- prototype only ---------- */
 #panel { position: fixed; top: 14px; left: 14px; width: 330px; max-height: 72vh; overflow: auto; padding: 14px 16px; border-radius: 14px; z-index: 50;
   background: rgba(10, 10, 14, .9); border: 1px solid var(--line); font: 12px "IBM Plex Mono", monospace; color: #cfcbe0; }
@@ -135,6 +139,7 @@ body.reduced .her-line .ch { animation: none; opacity: 1; }
   <div id="readAs"></div>
   <div id="inputWrap"><input id="cmd" autocomplete="off" spellcheck="false" placeholder="…"></div>
   <div id="clock"><i></i></div>
+  <div id="digest"><div class="t">THE DIGEST · FOR THE SCENE THAT FOLLOWS</div><div class="b"></div></div>
   <div class="card" id="card"><div class="who"></div><div class="kind"></div><div class="body"></div><div class="pills"></div></div>
 </div>
 <div id="panel">
@@ -275,8 +280,8 @@ function quality(k) {
 function begin() {
   audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume(); loadSamples();
   const T = TOPICS[S.topic];
-  G = { id: `db${Date.now() % 1000000}`, T, her: [], mine: [], turn: 0, n: 0, exchanges: exchangesOf(T), myLines: [], phase: 'card', faults: 0, used: { preempt: 0, quote: 0 }, preempted: [], balance: { x: 0, v: 0, her: 0, herT: 0, err: 0 } };
-  $('#hand').replaceChildren(); $('#exchList').replaceChildren(); sayToken++; $('#reply').innerHTML = ''; $('#board').style.display = 'none'; $('#readAs').style.opacity = 0;
+  G = { id: `db${Date.now() % 1000000}`, T, her: [], mine: [], turn: 0, n: 0, exchanges: exchangesOf(T), myLines: [], phase: 'card', faults: 0, ev: { off: 0, insult: 0, struckHers: 0, formula: null, outcome: null, wobbles: 0 }, used: { preempt: 0, quote: 0 }, preempted: [], balance: { x: 0, v: 0, her: 0, herT: 0, err: 0 } };
+  $('#hand').replaceChildren(); $('#exchList').replaceChildren(); $('#digest').style.display = 'none'; sayToken++; $('#reply').innerHTML = ''; $('#board').style.display = 'none'; $('#readAs').style.opacity = 0;
   drawWits(); setFace('neutral');
   $('#level').style.display = S.start === 'throne' ? 'block' : 'none';
   $('#world').style.transform = S.start === 'terms' ? 'translateY(8vh) scale(1.12)' : S.start === 'throne' ? 'translateY(30vh) scale(1.5)' : 'none'; // kneeling: she towers; the throne: the floor
@@ -363,18 +368,18 @@ function send(text) {
   // her terms: every point opens with her form
   if (S.start === 'terms' && !/^\s*with respect\b/i.test(text)) { G.faults += 1; const st = ST(); if (st.formFault) setTimeout(() => say(st.formFault), 300); showRead('her form was not kept · the point is weakened'); }
   const r = classify(text); let q = r.q; if (S.start === 'terms' && !/^\s*with respect\b/i.test(text)) q = QUAL[Math.max(0, QUAL.indexOf(q) - 1)];
-  if (S.start === 'throne' && G.balance.wobbled) { q = QUAL[Math.max(0, QUAL.indexOf(q) - 1)]; G.balance.wobbled = false; showRead('the chair wobbled while it spoke · the point is weakened'); }
+  if (S.start === 'throne' && G.balance.wobbled) { G.ev.wobbles += 1; q = QUAL[Math.max(0, QUAL.indexOf(q) - 1)]; G.balance.wobbled = false; showRead('the chair wobbled while it spoke · the point is weakened'); }
   if (r.kind === 'rebut') {
     if (S.cun >= 4 && r.target.state === 'dented') q = QUAL[Math.min(2, QUAL.indexOf(q) + 1)]; // cunning: finishing a dented point
-    const res = rebut(r.target, q); showRead(`read as: a rebuttal of “${r.target.label}” · ${q} → ${res === 'standing' ? 'it holds' : res}`);
+    const res = rebut(r.target, q); if (res === 'struck') G.ev.struckHers += 1; showRead(`read as: a rebuttal of “${r.target.label}” · ${q} → ${res === 'standing' ? 'it holds' : res}`);
     if (res === 'struck') { setFace('annoyance'); witReact('you'); } else if (res === 'standing') setFace('amusement');
   } else if (r.kind === 'point') {
     // her pre-emption: a point she already answered before it was made is worth less
     if (G.preempted.includes(r.label)) { q = QUAL[Math.max(0, QUAL.indexOf(q) - 1)]; showRead(`read as: a new point · ${q} (she answered it before you made it)`); }
     else showRead(`read as: a new point · ${q}`);
     addMine(r.label, q, r.words); if (q === 'strong') { setFace('surprise'); witReact('strong'); }
-  } else if (r.kind === 'off') { showRead('read as: off the topic · nothing'); witReact('fault'); }
-  else if (r.kind === 'insult') { showRead('read as: a personal attack · it costs'); const own = G.mine.find((p) => p.state === 'standing'); if (own) own.state = 'dented'; setFace('amusement'); }
+  } else if (r.kind === 'off') { G.ev.off += 1; showRead('read as: off the topic · nothing'); witReact('fault'); }
+  else if (r.kind === 'insult') { G.ev.insult += 1; showRead('read as: a personal attack · it costs'); const own = G.mine.find((p) => p.state === 'standing'); if (own) own.state = 'dented'; setFace('amusement'); }
   else showRead('read as: a weak remark · nothing on the board');
   drawBoard();
   setTimeout(herTurn, 1500);
@@ -428,6 +433,7 @@ function verdict(how) {
   } else herWins = her >= you;
   const st = ST(); const margin = Math.abs(her - you);
   const near = G.mine.filter((p) => p.state === 'standing').length;
+  G.ev.outcome = { herWins, how, her, you, room: S.wit && how !== 'checkmate' };
   if (herWins) {
     TALLY.her += 1; saveTally(); setFace('pride');
     herSay(hpick(st.win, `w|${G.id}`));
@@ -440,7 +446,7 @@ function verdict(how) {
     TALLY.you += 1; saveTally(); setFace(margin >= 4 ? 'surprise' : 'anger');
     herSay(hpick(margin >= 4 ? st.loseBig : st.lose, `l|${G.id}`));
     narrate(st.admits ? 'She concedes.' : 'She does not concede. She lost the argument, knows it, and will not admit it.');
-    G.phase = 'done'; setTimeout(endTally, 2600);
+    G.phase = 'done'; setTimeout(endTally, 2600); setTimeout(showDigest, 4200);
   }
 }
 /* the formula: the loser types it, exactly; refusing is defiance; said, it becomes her fact (she will quote it) */
@@ -453,13 +459,48 @@ const norm = (t) => t.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ')
 function formulaAnswer(text) {
   clearTimeout(G.formulaTimer); const st = ST(); G.phase = 'done'; $('#cmd').disabled = true; $('#inputWrap').className = '';
   if (text) $('#reply').innerHTML = `<span class="you">“${esc(text)}”</span>`;
-  const ok = norm(text) === norm(st.formula);
+  const ok = norm(text) === norm(st.formula); G.ev.formula = ok ? 'said' : text ? 'other' : 'silent';
   herSay(ok ? st.formulaOk : st.formulaNo); setFace(ok ? 'approval' : 'annoyance');
   if (!ok) narrate(text ? 'Not what she asked for. She notes it as defiance.' : 'Silence. She notes it as defiance.');
-  setTimeout(() => { if (st.chair) { herSay(st.chair); narrate('She points at the floor. Her evening goes on, on the commander’s back.'); } setTimeout(endTally, 2400); }, 2400);
+  setTimeout(() => { if (st.chair) { herSay(st.chair); narrate('She points at the floor. Her evening goes on, on the commander’s back.'); } setTimeout(endTally, 2400); setTimeout(showDigest, 4000); }, 2400);
 }
 function endTally() { const st = ST(); const n = TALLY.her; const line = TALLY.you <= 1 ? st.tally?.[n] : null; if (line) herSay(line); }
 function saveTally() { localStorage.setItem('alius.debate.tally', JSON.stringify(TALLY)); }
+
+/* ======================================================================== the digest (P16c ruling 5; author: as the briefing's): what she
+   argued and how it ended, against what she expected by the gap of minds, what she meant by it and whether she got it (by style), at most
+   two notable things by weight, the commander's body afterwards; words only, no number she could not know, no feeling or pronoun for the commander */
+const START_WORD = { challenge: 'She challenged the commander to a debate', said: 'She brought back what the commander had said and made the commander defend it', throne: 'Sitting on the commander, bored, she started a debate', terms: 'The commander challenged her; she took it on her terms, the commander kneeling' };
+const AIM_D = { regal: 'to prove her mind the greater', cruel: 'to take the commander apart', neutral: 'an argument' };
+function digestText() {
+  const o = G.ev.outcome, T = G.T, g = effGap();
+  const parts = [];
+  parts.push(`${START_WORD[S.start]}: “${T.motion}” She held it; the commander argued against it.`);
+  parts.push(o.how === 'checkmate' ? 'She ended it before the last word.' : o.herWins ? (o.room ? 'The room gave it to her.' : 'She won it on the points left standing.') : (o.room ? 'The room gave it to the commander.' : 'The commander won it on the points left standing.'));
+  // against her expectation: the margin she expects by the gap of minds, and the margin there was
+  const expected = 2 * g, diff = o.her - o.you;
+  const vs = !o.herWins && g >= 2 ? 'far better than she expected' : diff < expected - 3 ? 'better than she expected' : diff > expected + 3 ? 'worse than she expected' : 'about as she expected';
+  parts.push(`The commander did ${vs}.`);
+  const aim = AIM_D[S.style] ?? AIM_D.neutral;
+  parts.push(S.style === 'neutral' ? `It was ${aim} to her, and she ${o.herWins ? 'won' : 'lost'} it.` : o.herWins ? `She meant it ${aim}, and she has it.` : `She meant it ${aim} and it went the other way: she takes it as a slight, not a lesson; she does not admit it.`);
+  const notes = [];
+  if (o.how === 'checkmate') notes.push([0.9, 'how she ended it early']);
+  if (G.used.quote) notes.push([0.8, 'the commander’s own words, which she turned against the commander']);
+  if (G.ev.formula === 'said') notes.push([0.85, 'the commander saying her words aloud: she will quote them']);
+  if (G.ev.formula === 'other' || G.ev.formula === 'silent') notes.push([0.85, 'the commander refusing to say her words: defiance']);
+  if (G.ev.insult) notes.push([0.7, 'the commander turning personal']);
+  if (G.ev.struckHers) notes.push([0.55 + 0.1 * Math.min(2, G.ev.struckHers - 1), G.ev.struckHers > 1 ? 'the points of hers the commander knocked down' : 'the point of hers the commander knocked down']);
+  if (G.faults) notes.push([0.5, 'the commander forgetting her form']);
+  if (G.used.preempt) notes.push([0.5, 'how she answered the commander’s points before they were made']);
+  if (G.ev.wobbles) notes.push([0.45, 'the chair wobbling while it argued']);
+  if (G.ev.off) notes.push([0.4, 'the commander wandering off the subject']);
+  notes.sort((a, b) => b[0] - a[0]);
+  const told = notes.filter(([w], i) => (i === 0 ? w >= 0.5 : hash01(`note|${G.id}|${i}`) < w)).slice(0, 2).map(([w, t]) => (w > 0.7 ? `she will make a point of ${t}` : `in passing, ${t}`));
+  if (told.length) parts.push(`${told.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()));
+  parts.push(`Afterwards: ${G.n >= 4 ? 'the commander’s throat is dry and the voice rough' : 'the commander breathes out slowly'}.`);
+  return parts.join(' ');
+}
+function showDigest() { if (!G?.ev?.outcome) return; $('#digest .b').textContent = digestText(); $('#digest').style.display = 'block'; }
 
 /* ======================================================================== the throne under the debate (the author: lowered: rarer, softer
    shifts; none while the commander types; a lost level during the commander's turn dents the commander's next point) */

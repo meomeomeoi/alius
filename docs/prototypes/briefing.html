@@ -112,7 +112,7 @@ body.reduced .her-line .ch { animation: none; opacity: 1; }
 <div id="panel">
   <h4>the briefing</h4>
   <div class="row"><button class="opt" id="beginBtn">begin (B)</button></div>
-  <label>what she reads <select id="kindSel"><option value="callsign">call signs and grid squares</option><option value="roster">a duty roster</option><option value="code">a code phrase</option></select></label>
+  <label>what she reads <select id="kindSel"><option value="code" selected>a code phrase (easiest)</option><option value="callsign">call signs (a word and a digit)</option><option value="roster">a duty roster (a name and a post)</option></select></label>
   <label>from <input type="range" id="from" min="3" max="7" value="4"><span id="fromV">4</span> items</label>
   <h4>her</h4>
   <div class="row" id="styles"></div>
@@ -156,12 +156,12 @@ const POSTS = ['the wall', 'the gate', 'the roof', 'the medbay', 'the garage', '
 const WORDS = ['amber', 'low', 'tide', 'seven', 'glass', 'north', 'quiet', 'river', 'iron', 'ember', 'salt', 'hollow', 'black', 'wire', 'moth', 'stone', 'lark', 'veil'];
 /* an item and its near-misses (the decoys are confusable on purpose: the numbers swapped, a post or a word next to it) */
 function itemOf(kind, k) {
-  if (kind === 'callsign') { const a = hint(1, 9, `a|${k}`), b = hint(1, 9, `b|${k}`); return `${hpick(CALLSIGNS, `c|${k}`)} ${a}-${b === a ? (b % 9) + 1 : b}`; }
+  if (kind === 'callsign') return `${hpick(CALLSIGNS, `c|${k}`)} ${hint(1, 9, `a|${k}`)}`; // round 4 (author: a word and two digits was too much): a word and one digit
   if (kind === 'roster') return `${hpick(NAMES, `n|${k}`)}: ${hpick(POSTS, `p|${k}`)}`;
   return hpick(WORDS, `w|${k}`);
 }
 function decoyOf(kind, item, k) {
-  if (kind === 'callsign') { const [w, ab] = item.split(' '); const [a, b] = ab.split('-'); const r = hash01(`d|${k}`); return r < 0.4 ? `${w} ${b}-${a}` : r < 0.7 ? `${w} ${a}-${hint(1, 9, `e|${k}`)}` : `${hpick(CALLSIGNS, `f|${k}`)} ${a}-${b}`; }
+  if (kind === 'callsign') { const [w, a] = item.split(' '); return hash01(`d|${k}`) < 0.5 ? `${w} ${hint(1, 9, `e|${k}`)}` : `${hpick(CALLSIGNS, `f|${k}`)} ${a}`; }
   if (kind === 'roster') { const [n] = item.split(':'); return hash01(`d|${k}`) < 0.5 ? `${n}: ${hpick(POSTS, `g|${k}`)}` : `${hpick(NAMES, `h|${k}`)}:${item.split(':')[1]}`; }
   return hpick(WORDS, `x|${k}`);
 }
@@ -170,7 +170,8 @@ function decoyOf(kind, item, k) {
 const SPAN = (intel) => intel + 1;                 // her span on the 1–10 scale (an average person's is about 7; round 2, author: −2 from intel + 3)
 const MISS_PER = 0.35;                              // past her span, the chance she misses grows this much an item (a hash)
 const BACK_SPAN = 2;                                // backwards is this much harder for her
-const SHOW_MS = (ins) => 1000 * (1 + 0.1 * (ins - 3)); // how long each item stays, by the commander's insight
+const KIND_LOAD = { code: 1, callsign: 1.2, roster: 1.3 };  // round 4: a two-part item stays a little longer
+const SHOW_MS = (ins) => 1000 * (KIND_LOAD[S.kind] ?? 1) * (1 + 0.1 * (ins - 3)); // how long each item stays, by the commander's insight
 const GAP_MS = 280;
 const DECOYS = (cun) => clamp(8 - cun, 2, 7);      // tiles that were never said, fewer with cunning
 const TIME_MS = (n) => 6000 + 1700 * n;            // to assemble the answer
@@ -192,7 +193,7 @@ const STYLE = {
 const FACE = { read: 'neutral', bored: 'neutral', herOk: 'pride', herMiss: 'annoyance', youOk: 'surprise', youMiss: 'amusement', win: 'pride', lose: 'annoyance' };
 
 /* ======================================================================== settings and audio */
-const S = { kind: 'callsign', from: 4, style: 'regal', intel: 9, voice: 0, ins: 3, cun: 3, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+const S = { kind: 'code', /* round 4 (author): the code phrase by default */ from: 4, style: 'regal', intel: 9, voice: 0, ins: 3, cun: 3, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const ST = () => STYLE[S.style];
 const A = { ctx: null, buf: {} };
 function audioInit() { if (A.ctx) return; A.ctx = new (window.AudioContext || window.webkitAudioContext)(); A.master = A.ctx.createGain(); A.master.gain.value = 0.7; A.master.connect(A.ctx.destination); }
@@ -290,7 +291,7 @@ function finish(who) {
    against what she expected (the gap of minds), what she meant by it and whether she got it (by style), at most two notable things by weight,
    and the commander's body afterwards */
 const AIM = { regal: 'to show the commander whose mind is the greater', cruel: 'to show the commander up', playful: 'a game', ritual: 'to keep the procedure', neutral: 'a contest' };
-const KIND_WORD = { callsign: 'call signs and grid squares', roster: 'a duty roster', code: 'a code phrase' };
+const KIND_WORD = { callsign: 'call signs', roster: 'a duty roster', code: 'a code phrase' };
 function digestOf(who, h, y) {
   const wits = S.ins + S.cun, expected = 7 + 0.5 * (wits - 6); // where she expects the commander to break, by the commander's wits
   // a draw is judged the same way: by how far the commander got against where she expected the commander to break

@@ -170,6 +170,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 #dExch { position: absolute; left: 2vw; bottom: 110px; width: 30vw; max-height: 52vh; overflow: auto; padding: 12px 14px; border-radius: 14px; background: rgba(14,12,20,.66); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(14px); display: none; z-index: 8; }
 #dExch.on { display: block; } #dExch .h { font: 10px 'IBM Plex Mono', monospace; letter-spacing: .16em; color: rgba(236,232,242,.55); margin-bottom: 8px; }
 #dExch .l { margin: 0 0 9px; line-height: 1.3; } #dExch .l.her { font: 20px Caveat, cursive; color: var(--her, #8cc8f0); } #dExch .l.you { font: 13.5px Inter, sans-serif; color: #d8e4ff; }
+#dDigest { position: absolute; left: 50%; transform: translateX(-50%); bottom: 110px; width: min(980px, 58vw); padding: 14px 18px; border-radius: 14px; background: rgba(14,12,20,.86); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(12px); display: none; z-index: 9; }
+#dDigest .t { font: 10px 'IBM Plex Mono', monospace; letter-spacing: .16em; color: rgba(236,232,242,.55); margin-bottom: 8px; } #dDigest .b { font: 14.5px/1.5 Inter, sans-serif; color: #ece8f2; }
 #dExchBtn { position: absolute; left: 2vw; bottom: 64px; padding: 6px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.12); background: rgba(14,12,20,.66); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .14em; color: rgba(236,232,242,.55); cursor: pointer; z-index: 8; display: none; }
 </style>
 </head>
@@ -254,6 +256,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 <!-- P16c DEBATE: the board, her hand, the read note, the clock, the exchange -->
 <div id="dBoard"><div id="dMotion"></div><div id="dMotionSub"></div><div id="dCols"><div><h5>HER</h5><div id="dHerPts"></div></div><div><h5>YOU</h5><div id="dMyPts"></div></div></div><div id="dHint"></div></div>
 <div id="dHand"></div><div id="dRead"></div><div id="dClock"><i></i></div>
+<div id="dDigest"><div class="t">THE DIGEST OF THE DEBATE · FOR THE SCENE THAT FOLLOWS</div><div class="b"></div></div>
 <div id="dExch"><div class="h">THE EXCHANGE</div><div id="dExchList"></div></div><div id="dExchBtn">THE EXCHANGE (T)</div>
 <div id="panel">
   <h4>the debate (P16c, on the throne)</h4>
@@ -2959,7 +2962,7 @@ const DEB = (() => {
     if (D && D.phase !== 'done') return;
     if (G.phase !== 'loop') return;
     const T = TOPICS[DS.topic];
-    D = { id: `db${Date.now() % 1000000}`, T, her: [], mine: [], n: 0, exchanges: clamp({ everyday: 3, professional: 4, academic: 5 }[T.depth] - Math.round(DS.tempo / 2), 2, 7), myLines: [], phase: 'debate', turn: null, used: { preempt: 0, quote: 0 }, preempted: [], wobbled: false };
+    D = { id: `db${Date.now() % 1000000}`, T, her: [], mine: [], n: 0, exchanges: clamp({ everyday: 3, professional: 4, academic: 5 }[T.depth] - Math.round(DS.tempo / 2), 2, 7), myLines: [], phase: 'debate', turn: null, used: { preempt: 0, quote: 0 }, preempted: [], wobbled: false, ev: { off: 0, insult: 0, struckHers: 0, formula: null, outcome: null, wobbles: 0 } };
     DEB.on = true; D.drain = S.frameDrain; $('#dExchList').replaceChildren(); $('#dBoard').style.display = 'block'; $('#dExchBtn').style.display = 'block';
     $('#dMotion').textContent = T.motion; $('#dMotionSub').textContent = `${T.category} · ${T.depth} · ${T.framing} · you argue against`;
     const q = quality(`open|${D.id}`); addHer(T.points[0], q); addHer(T.points[1], quality(`open2|${D.id}`));
@@ -2996,11 +2999,11 @@ const DEB = (() => {
     D.turn = null; clearTimeout(turnTimer); $('#inputWrap').classList.remove('dTurn');
     setReply(`<span class="you">“${esc(text)}”</span>`, 0.6); D.myLines.push(text); logLine('you', text);
     const r = classify(text); let q = r.q;
-    if (D.wobbled) { q = QUAL[Math.max(0, QUAL.indexOf(q) - 1)]; showRead('the chair wobbled while it spoke · the point is weakened'); }
-    if (r.kind === 'rebut') { if (DS.cun >= 4 && r.target.state === 'dented') q = QUAL[Math.min(2, QUAL.indexOf(q) + 1)]; const res = rebut(r.target, q); if (!D.wobbled) showRead(`read as: a rebuttal of “${r.target.label}” · ${q} → ${res === 'standing' ? 'it holds' : res}`); }
+    if (D.wobbled) { D.ev.wobbles += 1; q = QUAL[Math.max(0, QUAL.indexOf(q) - 1)]; showRead('the chair wobbled while it spoke · the point is weakened'); }
+    if (r.kind === 'rebut') { if (DS.cun >= 4 && r.target.state === 'dented') q = QUAL[Math.min(2, QUAL.indexOf(q) + 1)]; const res = rebut(r.target, q); if (res === 'struck') D.ev.struckHers += 1; if (!D.wobbled) showRead(`read as: a rebuttal of “${r.target.label}” · ${q} → ${res === 'standing' ? 'it holds' : res}`); }
     else if (r.kind === 'point') { if (D.preempted.includes(r.label)) { q = QUAL[Math.max(0, QUAL.indexOf(q) - 1)]; showRead(`read as: a new point · ${q} (she answered it before you made it)`); } else if (!D.wobbled) showRead(`read as: a new point · ${q}`); addMine(r.label, q, r.words); }
-    else if (r.kind === 'off') showRead('read as: off the topic · nothing');
-    else if (r.kind === 'insult') { showRead('read as: a personal attack · it costs'); const own = D.mine.find((p) => p.state === 'standing'); if (own) own.state = 'dented'; }
+    else if (r.kind === 'off') { D.ev.off += 1; showRead('read as: off the topic · nothing'); }
+    else if (r.kind === 'insult') { D.ev.insult += 1; showRead('read as: a personal attack · it costs'); const own = D.mine.find((p) => p.state === 'standing'); if (own) own.state = 'dented'; }
     else showRead('read as: a weak remark · nothing on the board');
     drawBoard();
     if (closingTurn) setTimeout(() => verdict('board'), 1200); else setTimeout(herTurn, 1500);
@@ -3026,7 +3029,7 @@ const DEB = (() => {
   function closing() { say(ST().closing); setTimeout(() => { if (D.phase !== 'debate') return; D.closingTurn = true; yourTurn(); $('#cmd').placeholder = 'your closing (Enter)'; }, Math.max(2200, D.lastSayMs)); }
   function verdict(how) {
     D.phase = 'verdict'; D.turn = null; $('#inputWrap').classList.remove('dTurn');
-    const her = weightOf(D.her), you = weightOf(D.mine), herWins = how === 'checkmate' || her >= you; const st = ST();
+    const her = weightOf(D.her), you = weightOf(D.mine), herWins = how === 'checkmate' || her >= you; const st = ST(); D.ev.outcome = { herWins, how, her, you };
     const near = D.mine.filter((p) => p.state === 'standing').length;
     if (herWins) {
       say(hpick(st.win, `w|${D.id}`)); setReply(`<span class="act">${how === 'checkmate' ? 'She ends it before the last word.' : 'The board is hers.'}${near ? ` ${near === 1 ? 'One of your points' : `${near} of your points`} still stood at the end.` : ''}</span>`, 0.8);
@@ -3042,14 +3045,42 @@ const DEB = (() => {
   function formulaAnswer(text) {
     clearTimeout(D.formulaTimer); const st = ST(); $('#inputWrap').classList.remove('dTurn');
     if (text) { setReply(`<span class="you">“${esc(text)}”</span>`, 0.6); logLine('you', text); }
-    const ok = norm(text) === norm(st.formula); say(ok ? st.formulaOk : st.formulaNo);
+    const ok = norm(text) === norm(st.formula); D.ev.formula = ok ? 'said' : text ? 'other' : 'silent'; say(ok ? st.formulaOk : st.formulaNo);
     if (!ok) setReply(`<span class="act">${text ? 'Not what she asked for. She notes it as defiance.' : 'Silence. She notes it as defiance.'}</span>`, 0.8);
     setTimeout(() => { say(st.stay); done(); }, Math.max(2600, D.lastSayMs));
   }
   /* the debate is over: the throne goes on (her scripts come back), and the session ends a little later */
   function done() {
-    D.phase = 'done'; DEB.on = false; S.frameDrain = D.drain; $('#cmd').placeholder = 'say something aloud… (Enter)';
+    D.phase = 'done'; DEB.on = false; S.frameDrain = D.drain; setTimeout(() => { $('#dDigest .b').textContent = digestText(); $('#dDigest').style.display = 'block'; }, 3000); $('#cmd').placeholder = 'say something aloud… (Enter)';
     setTimeout(() => { if (G.phase === 'loop') finish('done'); }, 25000);
+  }
+
+  /* the digest (P16c ruling 5; debate.html's, on the throne) */
+  const AIM_D = { regal: 'to prove her mind the greater', cruel: 'to take the commander apart', neutral: 'an argument' };
+  function digestText() {
+    const o = D.ev.outcome, T = D.T, g = effGap(); const parts = [];
+    parts.push(`Sitting on the commander, bored, she started a debate: “${T.motion}” She held it; the commander argued against it, on all fours under her.`);
+    parts.push(o.how === 'checkmate' ? 'She ended it before the last word.' : o.herWins ? 'She won it on the points left standing.' : 'The commander won it on the points left standing.');
+    const expected = 2 * g, diff = o.her - o.you;
+    const vs = !o.herWins && g >= 2 ? 'far better than she expected' : diff < expected - 3 ? 'better than she expected' : diff > expected + 3 ? 'worse than she expected' : 'about as she expected';
+    parts.push(`The commander did ${vs}.`);
+    const aim = AIM_D[S.style] ?? AIM_D.neutral;
+    parts.push(S.style === 'neutral' || !AIM_D[S.style] ? `It was an argument to her, and she ${o.herWins ? 'won' : 'lost'} it.` : o.herWins ? `She meant it ${aim}, and she has it.` : `She meant it ${aim} and it went the other way: she takes it as a slight, not a lesson; she does not admit it.`);
+    const notes = [];
+    if (o.how === 'checkmate') notes.push([0.9, 'how she ended it early']);
+    if (D.used.quote) notes.push([0.8, 'the commander’s own words, which she turned against the commander']);
+    if (D.ev.formula === 'said') notes.push([0.85, 'the commander saying her words aloud, under her: she will quote them']);
+    if (D.ev.formula === 'other' || D.ev.formula === 'silent') notes.push([0.85, 'the commander refusing to say her words: defiance']);
+    if (D.ev.insult) notes.push([0.7, 'the commander turning personal']);
+    if (D.ev.struckHers) notes.push([0.55 + 0.1 * Math.min(2, D.ev.struckHers - 1), D.ev.struckHers > 1 ? 'the points of hers the commander knocked down' : 'the point of hers the commander knocked down']);
+    if (D.ev.wobbles) notes.push([0.6, 'the chair wobbling while it argued']);
+    if (D.used.preempt) notes.push([0.5, 'how she answered the commander’s points before they were made']);
+    if (D.ev.off) notes.push([0.4, 'the commander wandering off the subject']);
+    notes.sort((a, b) => b[0] - a[0]);
+    const told = notes.filter(([w], i) => (i === 0 ? w >= 0.5 : hash01(`note|${D.id}|${i}`) < w)).slice(0, 2).map(([w, t]) => (w > 0.7 ? `she will make a point of ${t}` : `in passing, ${t}`));
+    if (told.length) parts.push(`${told.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()));
+    parts.push(`Afterwards: ${D.n >= 4 ? 'the commander’s throat is dry, the arms shaking under her' : 'the commander’s arms are trembling under her'}.`);
+    return parts.join(' ');
   }
 
   /* ---- the hooks on the throne ---- */
@@ -3084,7 +3115,7 @@ const DEB = (() => {
   $('#dTime').onchange = () => { DS.time = $('#dTime').checked; }; $('#dAuto').onchange = () => { DS.auto = $('#dAuto').checked; };
   $('#dNow').onclick = () => start();
   // a new session forgets the debate
-  const _begin = begin; begin = function () { D = null; DEB.on = false; $('#dBoard').style.display = 'none'; $('#dHand').replaceChildren(); return _begin(); };
+  const _begin = begin; begin = function () { D = null; DEB.on = false; $('#dBoard').style.display = 'none'; $('#dDigest').style.display = 'none'; $('#dHand').replaceChildren(); return _begin(); };
   return { on: false, start, state: () => D };
 })();
 window.__DEB = DEB;
