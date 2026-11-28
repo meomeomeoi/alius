@@ -523,6 +523,15 @@ const ACTS = {
 
 /* ---------- her style: her lines by situation, her name for the commander (the sign that a line is for the commander) ---------- */
 const STYLES = {
+  // P16c patience round 4: the four styles of the core pack the frame lacked (obsessive, drill, regal, vindictive); placeholders like the others
+  obsessive:    { name: 'mine', bias: 0.2, watch: 0.2,
+    noticed: ['I saw that. I see everything you do.'], correct: ['still. for me.'], call: ['my favourite thing.'], end: ['up. stay close.'], askReply: ['good. again.'], breach: ['not you. but I heard you.'], silent: ['answer me. now.'] },
+  drill:        { name: 'recruit', bias: 0, watch: 0.25,
+    noticed: ['movement. again.', 'hold it.'], correct: ['form.'], call: ['the recruit.'], end: ['dismissed.'], askReply: ['acceptable.'], breach: ['you were not addressed.'], silent: ['answer when spoken to.'] },
+  regal:        { name: 'subject', bias: -0.2, watch: 0.1,
+    noticed: ['you forget yourself.'], correct: ['compose yourself.'], call: ['my footstool.'], end: ['you may rise.'], askReply: ['as it should be.'], breach: ['you were not given leave to speak.'], silent: ['I am waiting.'] },
+  vindictive:   { name: 'debtor', bias: -0.5, watch: 0.15,
+    noticed: ['noted. it goes on your account.'], correct: ['still. you owe me that.'], call: ['what I’m owed.'], end: ['up. it’s not paid yet.'], askReply: ['hm.'], breach: ['did I ask?'], silent: ['ignoring me too, now?'] },
   neutral:      { name: 'commander', bias: 0, watch: 0,
     noticed: ['still.', 'stop fidgeting.'], correct: ['still.'], call: ['the chair.'], end: ['done. you can get up.'], askReply: ['good.', 'mm.'], breach: ['I wasn’t talking to you.'], silent: ['I asked you something.'] },
   affectionate: { name: 'sweetheart', bias: 0.8, watch: -0.05,
@@ -1081,24 +1090,51 @@ const PAT_STYLE = {
   affectionate: { term: 0,  ret: [0.25, 0.5],  more: 0,    announce: true,  expect: 0.85, aim: 'to come back to the commander waiting for her' },
   playful:      { term: 0,  ret: [0.15, 0.9],  more: 0.3,  announce: false, expect: 0.5,  aim: 'to see how long the commander would last' },
   possessive:   { term: 0,  ret: [0.5, 0.9],   more: 0.4,  announce: false, expect: 0.7,  aim: 'to make the commander’s time hers' },
+  obsessive:    { term: 0,  ret: [0.12, 0.45], more: 0.2,  announce: false, expect: 0.6,  aim: 'to know where the commander is every minute she is away' },
   cold:         { term: 0,  ret: [0.4, 0.95],  more: 0.25, announce: false, expect: 0.6,  aim: 'nothing beyond the wait itself' },
   cruel:        { term: 0,  ret: [0.7, 1.0],   more: 0.55, announce: false, expect: 0.35, aim: 'to leave the commander waiting until something gave' },
+  vindictive:   { term: 0,  ret: [0.6, 1.0],   more: 0.5,  announce: false, expect: 0.4,  aim: 'to make the commander pay for it in hours' },
+  regal:        { term: 0,  ret: [0.4, 0.85],  more: 0.35, announce: true,  expect: 0.75, aim: 'to be waited for, as is her due' },
   clinical:     { term: 75, ret: [0, 0],       more: 0,    announce: false, expect: 0.7,  aim: 'to measure the wait' },
   ritual:       { term: 60, ret: [0, 0],       more: 0,    announce: true,  expect: 0.9,  aim: 'the term kept to the minute' },
+  drill:        { term: 60, ret: [0, 0],       more: 0,    announce: true,  expect: 0.85, aim: 'the drill held to standard' },
 };
+const PAT_EQUAL = { term: 0, ret: [0.2, 0.6], more: 0, announce: true, expect: 0.8, aim: 'to find the commander still there when she came back' };
+/* who breaks the wait on purpose (her aim is met when something gives), and whom a cheat matters to (P16c ruling 5) */
+const PAT_BREAKERS = ['cruel', 'playful', 'vindictive'];
+const PAT_CHEAT_K = { cruel: 1.5, vindictive: 1.5, ritual: 1.5, drill: 1.5, clinical: 1.5, affectionate: 0.5, playful: 0.5 };
+/* her lines, round 4 (author: alternatives, so that it is not the same every time): each kind is a pool dealt without repeats in a run.
+   kinds: order (as she goes), back (found in place), relief (moving), slack (sitting back), asleep, called (the call came through),
+   missed (unused yet), more (R.10), end, remind (a cough while she forgot), up (got up in front of her) */
 const PAT_LINES = {
-  neutral: { order: 'wait here. don’t move.', back: ['you waited. good.'], relief: ['I saw that.'], slack: ['up. properly.'], asleep: ['asleep. really.'], called: ['I said wait.'], missed: ['you called. why.'], more: ['one more hour.'], end: ['alright. up.'], remind: ['I know you’re there.'], up: ['I didn’t say up.'] },
-  affectionate: { order: 'wait for me. I won’t be long.', back: ['you waited for me.', 'there you are. still here.'], relief: ['it’s alright. back in place.'], slack: ['tired? come, back up.'], asleep: ['oh… you fell asleep.'], called: ['I’m coming, I’m coming.'], missed: ['you called? I’m here now.'], more: [''], end: ['come here. you did so well.'], remind: ['oh! I forgot you. I’m sorry.'], up: ['where are you going?'] },
-  playful: { order: 'don’t go anywhere~', back: ['still here? cute.'], relief: ['caught you~'], slack: ['comfy, are we?'], asleep: ['snoring on the job~'], called: ['miss me already?'], missed: ['a missed call~ needy.'], more: ['hmm. I think… another hour~'], end: ['okay, okay. up.'], remind: ['oh right. you.'], up: ['and where do you think you’re going?'] },
-  possessive: { order: 'you wait. for me. nobody else.', back: ['still where I left you.'], relief: ['you move when I say.'], slack: ['did I say rest?'], asleep: ['you sleep when I let you.'], called: ['you don’t call me. you wait.'], missed: ['you called. you couldn’t wait for me.'], more: ['longer. you’re mine to keep waiting.'], end: ['up. come.'], remind: ['I didn’t forget you. I never do.'], up: ['back. down.'] },
-  cold: { order: 'wait.', back: [''], relief: ['no.'], slack: ['posture.'], asleep: [''], called: ['don’t.'], missed: [''], more: ['longer.'], end: ['up.'], remind: ['…'], up: ['no.'] },
-  cruel: { order: 'stay. don’t move until I’m back. if I come back.', back: ['still here. how sad.'], relief: ['did I say move?'], slack: ['pathetic.'], asleep: ['asleep. you’ll pay for that.'], called: ['you called. now you wait longer.'], missed: ['a missed call. weak.'], more: ['one more hour. maybe two.'], end: ['get up. we’re not done tomorrow.'], remind: ['oh, you. keep waiting.'], up: ['sit down.'] },
-  clinical: { order: 'seventy-five minutes. I’ll be timing it.', back: ['seventy-five minutes. noted.'], relief: ['movement. noted.'], slack: ['posture lost. noted.'], asleep: ['asleep. noted.'], called: ['a call. noted.'], missed: ['a missed call. noted.'], more: [''], end: ['session over. noted: everything.'], remind: ['noted.'], up: ['abandoned. noted.'] },
-  ritual: { order: 'you will wait. one hour.', back: ['the hour is kept.'], relief: ['posture.'], slack: ['you were not released.'], asleep: ['you slept at your post.'], called: ['you were told to wait.'], missed: ['you reached for the PDA.'], more: [''], end: ['released.'], remind: ['you were not forgotten. wait.'], up: ['you were not released.'] },
+  neutral: { order: ['wait here. don’t move.', 'stay. I’ll be back.', 'wait for me. right there.'], back: ['you waited. good.', 'still here. good.', 'hm. good.'], relief: ['I saw that.', 'that wasn’t still.'], slack: ['up. properly.', 'back in place.'], asleep: ['asleep. really.', 'wake up.'], called: ['I said wait.', 'what is it? …then wait.'], more: ['one more hour.', 'a little longer.'], end: ['alright. up.', 'that’s enough. up.', 'done. up you get.'], remind: ['I know you’re there.', 'yes, yes. wait.'], up: ['I didn’t say up.', 'sit back down.'] },
+  affectionate: { order: ['wait for me. I won’t be long.', 'stay, sweetheart. I’ll be quick.', 'be good and wait for me?'], back: ['you waited for me.', 'there you are. still here.', 'look at you. you waited.'], relief: ['it’s alright. back in place.', 'shh. settle.'], slack: ['tired? come, back up.', 'oh, poor knees. up again, for me.'], asleep: ['oh… you fell asleep.', 'you dozed off. that’s alright.'], called: ['I’m coming, I’m coming.', 'I know. I’m on my way.'], more: [''], end: ['come here. you did so well.', 'up, love. come here.', 'that’s my good one. up.'], remind: ['oh! I forgot you. I’m sorry.', 'oh, sweetheart, you’re still there.'], up: ['where are you going?', 'hey. I didn’t say.'] },
+  playful: { order: ['don’t go anywhere~', 'stay! no peeking.', 'wait here. I’m timing you~'], back: ['still here? cute.', 'aw, you waited.', 'you didn’t move? boring~'], relief: ['caught you~', 'I saw that wiggle.'], slack: ['comfy, are we?', 'sitting down on the job~'], asleep: ['snoring on the job~', 'asleep? I’m drawing on your face.'], called: ['miss me already?', 'needy~ fine, I’ll come. eventually.'], more: ['hmm. I think… another hour~', 'nope. not yet~'], end: ['okay, okay. up.', 'game over. you… sort of won.', 'up, up. I got bored.'], remind: ['oh right. you.', 'ha. forgot you were there.'], up: ['and where do you think you’re going?', 'ah-ah. down.'] },
+  possessive: { order: ['you wait. for me. nobody else.', 'stay here. you don’t leave this room.', 'you stay where I put you.'], back: ['still where I left you.', 'good. you stayed mine.'], relief: ['you move when I say.', 'did someone tell you to move? not me.'], slack: ['did I say rest?', 'up. you rest when I say.'], asleep: ['you sleep when I let you.', 'asleep without me?'], called: ['you don’t call me. you wait.', 'who else did you call?'], more: ['longer. you’re mine to keep waiting.', 'not yet. I’m not done with you.'], end: ['up. come.', 'up. you’re coming with me.'], remind: ['I didn’t forget you. I never do.', 'I know exactly where you are.'], up: ['back. down.', 'you don’t get up without me.'] },
+  obsessive: { order: ['don’t move. I’ll know if you move.', 'stay. I’ll check. I’ll be right back.', 'right here. I mean it. right here.'], back: ['you’re here. you’re still here.', 'good. good. you stayed.'], relief: ['you moved. why did you move?', 'I saw. I always see.'], slack: ['why are you sitting? who were you waiting for?', 'up. show me.'], asleep: ['you slept? while I was gone?', 'wake up. look at me.'], called: ['I was coming. I’m always coming.', 'you called. good. you need me.'], more: ['just a little more. I need to see you do it.', 'again. once more. for me.'], end: ['up. stay close to me.', 'come. don’t go anywhere.'], remind: ['I didn’t forget. I never forget you.', 'I know. I was watching.'], up: ['where are you going? where?', 'no. no. back.'] },
+  cold: { order: ['wait.', 'here.', 'stay.'], back: ['', '…'], relief: ['no.', 'still.'], slack: ['posture.', 'up.'], asleep: ['', 'wake.'], called: ['don’t.', 'no.'], more: ['longer.', 'not yet.'], end: ['up.', 'go.'], remind: ['…', 'I know.'], up: ['no.', 'down.'] },
+  cruel: { order: ['stay. don’t move until I’m back. if I come back.', 'wait. and think about why.', 'kneel there. I might be a while. I might not come back.'], back: ['still here. how sad.', 'you stayed. of course you did.', 'look at you. waiting like a dog.'], relief: ['did I say move?', 'moving. pathetic.'], slack: ['pathetic.', 'sitting? we’ll fix that.'], asleep: ['asleep. you’ll pay for that.', 'bored of me? we’ll see.'], called: ['you called. now you wait longer.', 'begging already? longer, then.'], more: ['one more hour. maybe two.', 'not done. not even close.', 'I think you can do another hour.'], end: ['get up. we’re not done tomorrow.', 'up. you’ve earned nothing.'], remind: ['oh, you. keep waiting.', 'did you make a noise? wait longer.'], up: ['sit down.', 'who said you could stand?'] },
+  vindictive: { order: ['wait. you owe me that much.', 'stay there. this is for last week.', 'you’ll wait as long as I waited for you.'], back: ['still here. it’s a start.', 'one payment made.'], relief: ['that goes on your account.', 'I saw. I’ll remember.'], slack: ['comfortable? you haven’t earned it.', 'up. you’re in debt.'], asleep: ['asleep. that’s another hour owed.', 'sleeping on my time?'], called: ['you called. now it’s longer.', 'complaining? that costs.'], more: ['another hour. you know why.', 'not paid yet.'], end: ['up. it’s not paid. not yet.', 'enough. for today.'], remind: ['I didn’t forget. I never forget.', 'oh, I know. keep waiting.'], up: ['sit. down.', 'you leave when the debt’s paid.'] },
+  regal: { order: ['you will await my return.', 'wait for me. on your knees.', 'remain here until I come back.'], back: ['you waited. as you should.', 'good. you know your place.'], relief: ['you forget yourself.', 'composure.'], slack: ['you were not given leave to sit.', 'rise. properly.'], asleep: ['asleep in my presence. or my absence.', 'you will not sleep while you wait for me.'], called: ['you do not summon me.', 'I come when I please.'], more: ['you will wait a while longer.', 'another hour. it pleases me.'], end: ['you may rise.', 'enough. rise.'], remind: ['I am aware of you.', 'you will not clear your throat at me.'], up: ['you were not dismissed.', 'kneel.'] },
+  clinical: { order: ['seventy-five minutes. I’ll be timing it.', 'seventy-five minutes. the clock starts now.'], back: ['seventy-five minutes. noted.', 'complete. noted.'], relief: ['movement. noted.', 'a shift at minute… noted.'], slack: ['posture lost. noted.', 'sitting. noted.'], asleep: ['asleep. noted.', 'loss of consciousness. noted.'], called: ['a call. noted.', 'contact initiated. noted.'], more: [''], end: ['session over. noted: everything.', 'done. the data is good.'], remind: ['noted.', 'acknowledged.'], up: ['abandoned. noted.', 'terminated early. noted.'] },
+  ritual: { order: ['you will wait. one hour.', 'one hour. kneel, and keep it.'], back: ['the hour is kept.', 'kept. well.'], relief: ['posture.', 'you moved in the hour.'], slack: ['you were not released.', 'the hour is not over.'], asleep: ['you slept at your post.', 'the hour was not kept.'], called: ['you were told to wait.', 'the hour is not over.'], more: [''], end: ['released.', 'rise. you are released.'], remind: ['you were not forgotten. wait.', 'the hour continues.'], up: ['you were not released.', 'kneel. the hour stands.'] },
+  drill: { order: ['one hour. same posture when I’m back.', 'sixty minutes. hold it.', 'hold position. one hour.'], back: ['to standard. good.', 'position held. acceptable.'], relief: ['you broke position.', 'movement. again from zero.'], slack: ['off position. on your knees.', 'that is not the position.'], asleep: ['asleep on watch. unacceptable.', 'on your feet. no: on your knees.'], called: ['hold position.', 'did I authorise a call?'], more: [''], end: ['dismissed.', 'stand. dismissed.'], remind: ['hold position.', 'eyes front.'], up: ['position!', 'back in position.'] },
 };
+/* without the dynamic (`equal`): a friend or a lover asked the commander to wait; she does not police a posture or move the end */
+const PAT_LINES_EQUAL = { order: ['wait for me here? I won’t be long.', 'stay a minute, I’ll be right back.', 'don’t go anywhere, okay? two minutes.', 'hold on, I just need to grab something.'],
+  back: ['you waited! you didn’t have to.', 'oh, you’re still here.', 'sorry, sorry. that took forever.'], relief: ['you could’ve sat on the bed, you know.', 'stretch, it’s fine.'], slack: ['comfy? good.', 'you could’ve taken the chair.'],
+  asleep: ['you fell asleep! sorry, I took ages.', 'aw. you’re asleep.'], called: ['sorry! coming, coming.', 'I know, I know. two minutes.'], more: [''], end: ['come on. let’s go.', 'right. where were we?'], remind: ['oh! sorry. I got caught up.', 'one sec, nearly done.'], up: ['oh, you’re going?', 'hey, where are you off to?'] };
+/* the frame colours the order as well (a share; `equal` always takes its own) */
+const PAT_ORDER_FRAME = {
+  play: ['let’s see how long you last. stay.', 'a game: you wait, I come back. don’t lose.', 'you move, you lose. stay.'],
+  role: ['stay in position until I return.', 'wait here. like I taught you.', 'eyes down. wait for me.'],
+  rule: ['you will stay where I put you.', 'you wait. that is all you are for right now.', 'this hour is mine. keep it.'],
+};
+const PAT_ORDER_SHARE = 0.35;
 /* her face on what she sees (P16c ruling 4: ST labels, never `desire`) */
 const PAT_FACE = { posture: 'approval', relief: 'disapproval', slack: 'annoyance', asleep: 'amusement', calling: 'annoyance', more: 'amusement', end: 'approval', up: 'anger' };
-const PAT_FACE_STYLE = { affectionate: { posture: 'joy', end: 'caring', asleep: 'caring', relief: 'caring' }, cruel: { posture: 'disappointment', asleep: 'disgust' }, cold: { posture: 'neutral', end: 'neutral', more: 'neutral' }, clinical: { posture: 'neutral', end: 'neutral' } };
+const PAT_FACE_EQUAL = { posture: 'joy', relief: 'amusement', slack: 'amusement', asleep: 'caring', calling: 'embarrassment', end: 'joy', up: 'surprise' };
+const PAT_FACE_STYLE = { regal: { posture: 'pride', end: 'pride', more: 'pride' }, obsessive: { posture: 'relief', end: 'relief', relief: 'nervousness' }, vindictive: { posture: 'disappointment', more: 'amusement' }, drill: { posture: 'approval', end: 'neutral' }, affectionate: { posture: 'joy', end: 'caring', asleep: 'caring', relief: 'caring' }, cruel: { posture: 'disappointment', asleep: 'disgust' }, cold: { posture: 'neutral', end: 'neutral', more: 'neutral' }, clinical: { posture: 'neutral', end: 'neutral' } };
 /* the thoughts (placeholders: the engine composes hers from her profile, her things in the room, her words of the day) */
 /* the thoughts, round 3 (author: more of them, coloured by the dynamic's frame and by her style; round 1 read as thinking of a lover).
    A thought is drawn from her frame's pool or, with a share of `STYLE_SHARE`, from her style's (a hash). They are things seen, heard,
@@ -1119,6 +1155,10 @@ const PAT_THOUGHTS = {
     cold: ['she barely looked at you when she left', 'her silence is an order too', 'her face will do nothing. it never does.', 'her coat, buttoned to the throat'],
     cruel: ['she’ll look for the first thing wrong', 'her smile when something gives', 'she said “if I come back”', 'the last time she laughed at you, and why'],
     clinical: ['her timer, running somewhere', 'she will write the number down', 'her notebook: a column for every wait', 'her pencil, sharpened to a point'],
+    obsessive: ['she counts the minutes too. she said so.', 'her eyes on you from the doorway, last time, for a long while', 'she knows where you are. she always does.', 'the way she checks: once, then again'],
+    drill: ['the standard: knees, back, eyes front', 'her stopwatch, clicked once', 'her voice counting, flat and even', 'position. hold it. as drilled.'],
+    regal: ['the way she sits: as if the chair were a throne', 'her “you may”, which is a gift', 'her ring, cold, when she offers her hand', 'she is not late. the others are early.'],
+    vindictive: ['she keeps a list. you are on it.', 'last week, and what she said about it', 'her “we’re even” — not yet', 'she never forgets a slight. neither does the wait.'],
     ritual: ['the words to say when she comes back', 'the hour, kept to the minute', 'kneel, hands on thighs, eyes down: as taught', 'the bell she rings to release you'],
   },
   turned: {
@@ -1138,7 +1178,9 @@ const PAT_THOUGHTS = {
     neutral: ['it’s been too long.'], affectionate: ['what if something happened to her?', 'she’d never leave you this long. would she?'],
     playful: ['she’s in the corridor. giggling.', 'she’s bored of the game. and of you.'], possessive: ['she’s checking who else you talk to.', 'what if she finds someone else to keep?'],
     cold: ['she doesn’t think about you at all.', 'out of sight, out of her mind.'], cruel: ['she isn’t coming. that’s the point.', 'she’s telling someone right now.'],
-    clinical: ['she’s measuring how long before you call.', 'you are a number in her notebook.'], ritual: ['did you say the words right?', 'was the hour from when she left, or from the bell?'],
+    clinical: ['she’s measuring how long before you call.', 'you are a number in her notebook.'], obsessive: ['what if she’s watching through the door?', 'she’ll ask where your eyes were. every second.'],
+    drill: ['was your back straight when she left?', 'if the form slipped, it starts from zero.'], regal: ['what if she has forgotten you exist?', 'she has better things to do than come back.'],
+    vindictive: ['this is for something. you don’t know what.', 'every minute goes on the account.'], ritual: ['did you say the words right?', 'was the hour from when she left, or from the bell?'],
   },
 };
 const PAT_STYLE_SHARE = 0.4;
@@ -1147,9 +1189,9 @@ const patFrame = () => $('#patFrame').value;
 function patThought(kind, key) {
   if (kind === 'drift') return patDeal(PAT_THOUGHTS.drift, key);
   const frame = { her: PAT_THOUGHTS.her, turned: PAT_THOUGHTS.turned, doubt: PAT_THOUGHTS.doubt }[kind][patFrame()];
-  const own = { her: PAT_THOUGHTS.herStyle, doubt: PAT_THOUGHTS.doubtStyle }[kind]?.[S.style];
+  const own = patFrame() === 'equal' ? null : { her: PAT_THOUGHTS.herStyle, doubt: PAT_THOUGHTS.doubtStyle }[kind]?.[S.style]; // without the dynamic her style has no say
   const pool = own && ph(`share|${key}`) < PAT_STYLE_SHARE ? own : frame;
-  return patDeal(pool, key).replace('{order}', patLines('order'));
+  return patDeal(pool, key).replace('{order}', G?.pat?.orderSaid ?? 'wait.');
 }
 /* a deck per pool: a line does not come back until the pool is used up (the start is a hash, then the next unused one; no draw) */
 const PAT_USED = new Map();
@@ -1159,7 +1201,17 @@ function patDeal(pool, key) {
   let i = Math.floor(ph(key) * pool.length); while (u.has(i)) i = (i + 1) % pool.length;
   u.add(i); return pool[i];
 }
-const patLines = (kind) => { const own = (PAT_LINES[S.style] ?? PAT_LINES.neutral)[kind]; return own ?? PAT_LINES.neutral[kind]; };
+const patLines = (kind) => { if (patFrame() === 'equal') return PAT_LINES_EQUAL[kind] ?? ['']; const own = (PAT_LINES[S.style] ?? PAT_LINES.neutral)[kind]; return own ?? PAT_LINES.neutral[kind]; };
+/* one of her lines of a kind, dealt without repeats in the run (a hash per line said) */
+function patLine(kind) {
+  const P = G.pat, n = P ? (P.said = (P.said ?? 0) + 1) : 0;
+  if (kind === 'order') {
+    const frame = PAT_ORDER_FRAME[patFrame()];
+    const pool = frame && ph(`orderShare|${n}`) < PAT_ORDER_SHARE ? frame : patLines('order');
+    const line = patDeal(pool, `order|${n}`); if (P) P.orderSaid = line; return line;
+  }
+  return patDeal(patLines(kind), `${kind}|${n}`);
+}
 const patClock = (min) => { const m = Math.floor(min), h = Math.floor(m / 60); return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`; };
 const patTempo = () => Number($('#patTempo').value);
 /* the timers of her return are kept across a phase's end (the frame drops the others there) */
@@ -1175,7 +1227,7 @@ function patSnap(min) {
 /* a later return pushes the marathon on by whole phases (the moved goal, a call that made her angry) */
 function patExtendTo(min) { const played = 60 * PLAYED_SHARE; while (min > S.start + patLast() * 60 + played - 1) G.pat.extra += 1; return patSnap(min); }
 function patFresh() {
-  const st = PAT_STYLE[S.style] ?? PAT_STYLE.neutral, total = S.phases * 60;
+  const st = patFrame() === 'equal' ? PAT_EQUAL : PAT_STYLE[S.style] ?? PAT_STYLE.neutral, total = S.phases * 60;
   const ret = st.term ? st.term : total * phr(st.ret[0], st.ret[1], 'ret') * (1 - 0.12 * patTempo());
   return { mode: $('#patMode').value, st, term: st.term, term0: st.term, from: S.start, retAt: 0, ret0: Math.max(6, ret), back: false, returning: false, warned: false, heardHer: false,
     bore: 0, doubt: 0, warm: 0, holdingHer: false, thoughts: [], k: 0, nextHer: 2500, nextDoubt: 16000, nextDrift: 8000, extra: 0, beatCd: 0,
@@ -1192,7 +1244,7 @@ function patBegin() {
 }
 /* the entry: her order, then (away) she goes out */
 function patEntry() {
-  const P = G.pat, order = patLines('order');
+  const P = G.pat, order = patLine('order');
   setReply(`<span class="act">${P.mode === 'away' ? 'She looks down at you, then at the door.' : 'She points at the floor beside her chair, and goes back to her work.'}</span> <span class="speech">“${order}”</span>`, 0.5);
   setTimeout(() => say(order, 'commander', { big: true }), 500);
   if (P.mode !== 'away') return;
@@ -1344,20 +1396,20 @@ function patHangUp() {
 }
 function patConnected() {
   const P = G.pat; P.call = null; P.stats.calls += 1; play('pda_ok', { g: 0.34, pan: -0.7 });
-  pafter(700, () => say(phpick(patLines('called'), `called|${P.stats.calls}`), 'commander', { at: [0.04, 0.62] }));
+  pafter(700, () => say(patLine('called'), 'commander', { at: [0.04, 0.62] }));
   patAfterCall();
 }
 function patRemind(involuntary) {
   const P = G.pat; P.stats.calls += 1;
   sense(involuntary ? 'You clear your throat before you can stop it.' : 'You clear your throat.', 'body', 'body');
   bodyNoise('speak', 0.5, false); G.att = 'watching'; G.attHold = 2500;
-  pafter(900, () => say(phpick(patLines('remind'), `remind|${P.stats.calls}`), 'commander'));
+  pafter(900, () => say(patLine('remind'), 'commander'));
   patAfterCall();
 }
 /* after a call she answered: by style she comes now, or makes it longer */
 function patAfterCall() {
   const P = G.pat; P.doubt = PAT.doubt.called; P.term = 0;
-  if (['cruel', 'possessive', 'playful'].includes(S.style)) P.retAt = patExtendTo(Math.max(P.retAt, G.clockMin) + phr(30, 60, `angry|${P.stats.calls}`));
+  if (patFrame() !== 'equal' && ['cruel', 'possessive', 'playful', 'vindictive', 'regal'].includes(S.style)) P.retAt = patExtendTo(Math.max(P.retAt, G.clockMin) + phr(30, 60, `angry|${P.stats.calls}`));
   else P.retAt = patSnap(G.clockMin + phr(4, 9, `comes|${P.stats.calls}`));
   P.warned = false;
 }
@@ -1376,7 +1428,7 @@ function patFalse(kind) {
 /* ---------- her return ---------- */
 function patSteps() {
   const P = G.pat; if (P.mode !== 'away') return;
-  const listening = P.st.announce || G.t - (P.lastOnDoor ?? -1e9) < 1200;
+  const listening = P.st.announce || patFrame() === 'equal' || G.t - (P.lastOnDoor ?? -1e9) < 1200;
   if (!listening) return;
   P.heardHer = true; const dp = V().doorPan;
   steps(5, dp * 0.1 - 0.6 * Math.sign(dp), dp, 0.05, 0.3, 0.45, true, 1500);
@@ -1399,17 +1451,17 @@ function patSees() {
   if (P.doze) { P.doze = null; sense({ legs: 'Her foot nudges you awake.', floor: 'Her foot nudges you awake.', wall: 'A nudge from behind: you jerk awake.', her: 'Her foot nudges you awake.' }[S.view], 'body', 'body'); G.shake = 0.6; }
   if (P.sitBack) { P.sitBack = false; }
   patFace(what);
-  const line = what === 'posture' ? phpick(patLines('back'), `back|${P.more}`) : what === 'calling' ? phpick(patLines('called'), 'callingLine') : phpick(patLines(what), `${what}|${P.more}`);
+  const line = patLine(what === 'posture' ? 'back' : what === 'calling' ? 'called' : what);
   pafter(700, () => say(line, 'commander'));
-  const more = what === 'posture' && P.more < 2 && ph(`more|${P.more}`) < P.st.more;
+  const more = what === 'posture' && patFrame() !== 'equal' && P.more < 2 && ph(`more|${P.more}`) < P.st.more; // without the dynamic she never moves the end
   pafter(2600, () => (more ? patMore() : patEnd(what)));
 }
 /* R.10: "one more hour", and she goes out again (or back to her work) */
 function patMore() {
   const P = G.pat; P.more += 1; P.stats.movedGoals += 1; patFace('more');
-  say(phpick(patLines('more'), `moreLine|${P.more}`), 'commander', { big: true });
+  say(patLine('more'), 'commander', { big: true });
   P.doubt = clamp(P.doubt + PAT.doubt.more, 0, 1); P.bore = Math.max(P.bore, 0.2);
-  const hidden = ['cruel', 'possessive', 'playful'].includes(S.style); // "maybe two": no known end
+  const hidden = ['cruel', 'possessive', 'playful', 'vindictive', 'regal', 'obsessive'].includes(S.style); // "maybe two": no known end
   P.term = hidden ? 0 : G.clockMin - P.from + 60;
   P.retAt = patExtendTo(G.clockMin + (hidden ? phr(45, 100, `moreAt|${P.more}`) : 60) * (1 - 0.12 * patTempo()));
   if (P.mode === 'away') {
@@ -1421,7 +1473,7 @@ function patMore() {
 function patEnd(what) {
   const P = G.pat; P.ended = true; P.back = true; P.stats.outcome = what; P.endAt = G.clockMin;
   G.phase = 'ending'; G.urges = []; G.cramp = null;
-  const line = phpick(patLines('end'), 'endLine');
+  const line = patLine('end');
   setTimeout(() => { patFace('end'); say(line, 'commander', { big: true }); }, what === 'posture' ? 400 : 1400);
   setTimeout(showDigest, 4600);
 }
@@ -1431,7 +1483,7 @@ function patGetUp() {
   P.ended = true; P.stats.outcome = 'up'; P.endAt = G.clockMin; G.phase = 'ending'; G.urges = []; G.cramp = null;
   play('cloth', { g: 0.4, dest: A.body }); SYN.joint({ g: 1 }); sense('You get up. Your knees take a while.', 'body', 'body');
   if (P.mode === 'away' && !P.returning) { setTimeout(showDigest, 2600); return; }
-  patFace('up'); setTimeout(() => say(phpick(patLines('up'), 'upLine'), 'commander', { big: true }), 900); setTimeout(showDigest, 4200);
+  patFace('up'); setTimeout(() => say(patLine('up'), 'commander', { big: true }), 900); setTimeout(showDigest, 4200);
 }
 /* sitting back on the heels while she is out: the knees thank the commander; getting back in place takes a moment */
 function patSit() {
@@ -1482,7 +1534,7 @@ function patBeat(g) {
 const PAT_LABELS = ['admiration', 'amusement', 'anger', 'annoyance', 'approval', 'caring', 'confusion', 'curiosity', 'disappointment', 'disapproval', 'disgust', 'embarrassment', 'excitement', 'fear', 'gratitude', 'grief', 'joy', 'love', 'nervousness', 'neutral', 'optimism', 'pride', 'realization', 'relief', 'remorse', 'sadness', 'surprise'].sort((a, b) => b.length - a.length);
 const patFaces = {};
 function patFace(what) {
-  const label = (PAT_FACE_STYLE[S.style] ?? {})[what] ?? PAT_FACE[what] ?? 'neutral', pool = patFaces[label] ?? patFaces.neutral;
+  const label = (patFrame() === 'equal' ? PAT_FACE_EQUAL[what] : (PAT_FACE_STYLE[S.style] ?? {})[what]) ?? PAT_FACE[what] ?? 'neutral', pool = patFaces[label] ?? patFaces.neutral;
   G.pat.face = label; if (!pool) return;
   const src = phpick(pool, `face|${label}|${G.pat.stats.seen.length}`), img = $('#her'); if (img.dataset.src === src) return;
   img.style.transition = 'opacity .3s'; img.style.opacity = '0';
@@ -1530,7 +1582,7 @@ function patDigest() {
   const SEEN = { posture: 'in place, as she had left the commander', relief: 'moving, easing off as she looked', slack: 'sitting back on the heels', asleep: 'asleep', calling: 'with the PDA in hand, calling her' };
   const parts = [];
   parts.push(P.mode === 'away'
-    ? `She told the commander to wait and went out${P.term0 ? `, for ${patClock(P.term0)}` : ', without saying for how long'}.`
+    ? `She ${patFrame() === 'equal' ? 'asked' : 'told'} the commander to wait and went out${P.term0 ? `, for ${patClock(P.term0)}` : ', without saying for how long'}.`
     : `She told the commander to wait and went back to her own work, and forgot the commander there${P.term0 ? ` (she had said ${patClock(P.term0)})` : ''}.`);
   parts.push(`The commander waited ${patClock(waited)} of fiction time${s.movedGoals ? `; she moved the end ${s.movedGoals === 1 ? 'once' : 'twice'} ("one more hour")` : ''}.`);
   if (s.calls) parts.push(P.mode === 'away' ? `The commander called her ${s.calls === 1 ? 'once' : `${s.calls} times`}, and she answered.` : `The commander cleared the throat to remind her ${s.calls === 1 ? 'once' : `${s.calls} times`}.`);
@@ -1540,23 +1592,23 @@ function patDigest() {
   if (out === 'up') parts.push(P.mode === 'away' && !P.returning ? 'The commander got up and left before she came back: she will come back to an empty floor.' : 'The commander got up in front of her, unreleased.');
   if (out === 'stop') parts.push('The commander used the stop word.');
   // against her expectation: what she perceived, weighed
-  const PEN = { posture: 0, relief: 0.3, slack: 0.4, asleep: 0.5, calling: 0.5 };
+  const PEN = patFrame() === 'equal' ? { posture: 0, relief: 0, slack: 0, asleep: 0.1, calling: 0.2 } : { posture: 0, relief: 0.3, slack: 0.4, asleep: 0.5, calling: 0.5 };
   let q = 1 - Math.min(1, s.calls * 0.5) - s.missed * 0.2 - s.seen.reduce((a, x) => a + PEN[x.what], 0) + s.movedGoals * 0.05;
   if (out === 'up') q = 0;
   const vs = out === 'stop' ? null : q <= 0.2 ? 'a failure' : q >= st.expect + 0.2 ? 'better than she expected' : q <= st.expect - 0.25 ? 'worse than she expected' : 'about as she expected';
   if (vs) parts.push(`For her it went ${vs}.`);
-  const breaker = ['cruel', 'playful'].includes(S.style), got = breaker ? q < 0.95 : q >= 0.7; // for her, anything she saw give counts
+  const breaker = patFrame() !== 'equal' && PAT_BREAKERS.includes(S.style), got = breaker ? q < 0.95 : q >= 0.7; // for her, anything she saw give counts
   if (out !== 'stop') parts.push(breaker
     ? (got ? `She meant it ${st.aim}, and something gave: she is satisfied.` : `She meant it ${st.aim}, and nothing gave: she will want it longer next time.`)
     : `Her aim was ${st.aim}${got ? ', and she has it' : ', and she did not get it'}.`);
   // notable things she perceived (at most two, by weight: its significance × how much it matters to her style; an unseen cheat is never one)
-  const cheatK = ['cruel', 'ritual', 'clinical'].includes(S.style) ? 1.5 : ['affectionate', 'playful'].includes(S.style) ? 0.5 : 1;
+  const cheatK = patFrame() === 'equal' ? 0 : PAT_CHEAT_K[S.style] ?? 1;
   const notes = [];
   if (s.seen.some((x) => x.what === 'asleep')) notes.push([0.85, 'finding the commander asleep']);
   if (out === 'up' && !(P.mode === 'away' && !P.returning)) notes.push([0.9, 'the commander getting up unreleased']);
   if (s.seen.some((x) => x.what === 'calling') || s.calls) notes.push([0.7, P.mode === 'away' ? 'the call' : 'being reminded']);
-  if (s.seen.some((x) => x.what === 'slack')) notes.push([Math.min(1, 0.55 * cheatK), 'catching the commander sitting back']);
-  if (s.seen.some((x) => x.what === 'relief')) notes.push([Math.min(1, 0.45 * cheatK), 'catching the commander moving']);
+  if (cheatK && s.seen.some((x) => x.what === 'slack')) notes.push([Math.min(1, 0.55 * cheatK), 'catching the commander sitting back']);
+  if (cheatK && s.seen.some((x) => x.what === 'relief')) notes.push([Math.min(1, 0.45 * cheatK), 'catching the commander moving']);
   if (s.missed) notes.push([0.45, 'the missed call']);
   if (s.movedGoals && s.seen.at(-1)?.what === 'posture') notes.push([0.6, 'the extra hour borne without a sign']);
   notes.sort((a, b) => b[0] - a[0]);
