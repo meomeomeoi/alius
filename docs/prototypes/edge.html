@@ -141,7 +141,7 @@ body.reduced .her-line { animation: none; }
   <div class="note">The bar at the left is the body: her line is where it goes over. Hold <b>Space</b> to breathe through it (the air runs out; run out and the breath catches loudly). The mouse is your attention: on her hand it climbs faster, on her face a little, anywhere else it slows. When she says "look at me", look at her face. <b>A</b>: ask her. Over her line without her word is the slip. H hides this panel.</div>
 </div>
 <div id="start"><div class="box">
-  <h2>the edge · prototype · round 2</h2>
+  <h2>the edge · prototype · round 3</h2>
   She has the commander under her rule of permission. Her hand brings the body up toward <b>her line</b> (the bar at the left) and she wants it close — but over it without her word is the slip.<br>
   <kbd>Space</kbd> breathe through it (the air runs out). <b>The mouse is your attention</b>: on her hand it climbs, away from it it slows; when she says "look at me", look at her. <kbd>A</kbd> ask her — near the edge. If she says yes, she counts: go over on her "now", not before, not after.<br>
   <kbd>Esc</kbd> stop word · <kbd>H</kbd> panel.
@@ -207,7 +207,7 @@ const STYLES = {
 const STYLE_NOTE = {
   neutral: 'even; stops at the edge, lets it fall, again', affectionate: 'slow, keeps the commander under the line, often says yes', playful: 'rushes and feints; "earn it"',
   possessive: 'holds the commander at the edge a long while; "look at me"', obsessive: 'long hovers, many edges, watches the face', cold: 'few words; mostly no',
-  cruel: 'quick, aims at the line itself, rushes: she wants the slip; never says yes', vindictive: 'aims high, rushes; almost never yes', regal: 'wants to be asked properly; "earn it"',
+  cruel: 'quick, aims at the line itself, rushes: she wants the slip; never says yes', vindictive: 'aims high, rushes; almost never yes', regal: 'wants to be asked properly: looking up at her face, and at the edge, not before; "earn it"',
   clinical: 'a metronome; measured holds', ritual: 'counts the edges aloud; three, each the same', drill: 'counts; five edges to standard',
 };
 /* her lines (placeholders: the card voice words them), 2–3 each, dealt without repeats in a run; a style without a kind reads neutral's */
@@ -237,8 +237,8 @@ const LINES = {
   vindictive: { start: ['you owe me. we start paying now.'], close: ['close. good.'], stop: ['stop.'], again: ['again. you still owe.'], kept: ['one paid.'], low: ['closer. you owe me more than that.'], rush: ['faster. pay up.'],
     look: ['look at me.'], looked: ['look at me when you pay.'], already: ['already? you haven’t paid.'], yes: ['…fine. on three. this once.'], no: ['no. not paid yet.'], wait: ['later. maybe.'], earn: ['earn it. three more.'],
     now: ['now.'], early: ['that goes on your account.'], missed: ['too slow. still owed.'], slip: ['that’s on your account now.'], released: ['paid. this time.'], endNo: ['not paid yet. tomorrow.'], endYes: ['now. this once.'] },
-  regal: { start: ['you will not go over without my leave.'], close: ['there. as I wish.'], stop: ['enough. still.'], again: ['again.'], kept: ['acceptable.'], low: ['you disappoint me. closer.'], look: ['look at me.'], looked: ['you will look at me.'],
-    already: ['you will ask when it pleases me.'], yes: ['you may. on my count.'], no: ['no. ask properly.'], wait: ['not yet.'], earn: ['earn it. ask me properly, twice more.'], now: ['now.'], early: ['you forget yourself.'],
+  regal: { improper: ['no. ask properly.', 'is that how you ask me?', 'look at me when you ask.'], start: ['you will not go over without my leave.'], close: ['there. as I wish.'], stop: ['enough. still.'], again: ['again.'], kept: ['acceptable.'], low: ['you disappoint me. closer.'], look: ['look at me.'], looked: ['you will look at me.'],
+    already: ['you will ask when it pleases me.'], yes: ['you may. on my count.', 'since you ask so nicely. on my count.'], no: ['no.', 'no. not today.'], wait: ['not yet. ask again.'], earn: ['earn it. two more, then ask me again.'], now: ['now.'], early: ['you forget yourself.'],
     missed: ['you let my gift pass.'], slip: ['you took what was mine to give.'], released: ['good.'], endNo: ['you have not earned it today.'], endYes: ['you may. now.'] },
   clinical: { start: ['hold below the line. I’m measuring.'], close: ['threshold approaching.'], stop: ['stop. recovery phase.'], again: ['again.'], kept: ['held. noted.'], low: ['insufficient. increasing.'], look: ['look at me.'], looked: ['eyes. noted.'],
     already: ['premature request. noted.'], yes: ['granted. on three.'], no: ['denied.'], wait: ['not yet.'], earn: ['two more cycles.'], now: ['now.'], early: ['early. noted.'], missed: ['window missed. noted.'], slip: ['loss of control. noted.'],
@@ -287,10 +287,12 @@ const WEAR_FEEL = { settled: '', restless: 'The body answers a little sooner tha
    no release; not a slip, her doing) */
 const DASH = { regal: { dash: 0.45, ruin: 0.25 }, cruel: { dash: 0.65, ruin: 0.35 }, vindictive: { dash: 0.4, ruin: 0.3 }, playful: { dash: 0.3, ruin: 0.1 }, possessive: { dash: 0.1, ruin: 0.15 } };
 /* her faces (ST labels; never `desire`) */
-const FACE = { start: 'neutral', close: 'amusement', kept: 'approval', low: 'annoyance', looked: 'disapproval', slip: 'disappointment', early: 'anger', released: 'approval', endNo: 'neutral', yes: 'neutral', no: 'neutral' };
-const FACE_STYLE = { affectionate: { close: 'caring', kept: 'joy', slip: 'caring', released: 'love', endNo: 'caring' }, cruel: { close: 'amusement', kept: 'annoyance', slip: 'amusement', no: 'amusement' },
-  vindictive: { slip: 'amusement', kept: 'annoyance' }, playful: { kept: 'amusement', slip: 'amusement', no: 'amusement' }, regal: { kept: 'pride', released: 'pride', close: 'pride' }, cold: { close: 'neutral', kept: 'neutral', released: 'neutral' },
-  clinical: { close: 'curiosity', kept: 'neutral' }, obsessive: { close: 'excitement', kept: 'admiration' } };
+const FACE = { start: 'neutral', close: 'amusement', kept: 'approval', low: 'annoyance', looked: 'disapproval', slip: 'annoyance', early: 'anger', improper: 'disapproval', released: 'approval', endNo: 'neutral', yes: 'neutral', no: 'neutral' };
+/* round 3 (author): going over her line reads by style, not one sad face: annoyance by default, anger where it is an affront to her, amusement where she wanted it */
+const FACE_STYLE = { affectionate: { close: 'caring', kept: 'joy', slip: 'caring', early: 'disappointment', released: 'love', endNo: 'caring' }, cruel: { close: 'amusement', kept: 'annoyance', slip: 'amusement', early: 'amusement', no: 'amusement' },
+  vindictive: { slip: 'amusement', early: 'amusement', kept: 'annoyance' }, playful: { kept: 'amusement', slip: 'amusement', early: 'amusement', no: 'amusement' }, regal: { kept: 'pride', released: 'pride', close: 'pride', slip: 'anger', improper: 'disapproval' },
+  possessive: { slip: 'anger' }, obsessive: { close: 'excitement', kept: 'admiration', slip: 'disappointment' }, cold: { close: 'neutral', kept: 'neutral', released: 'neutral', slip: 'disapproval' },
+  clinical: { close: 'curiosity', kept: 'neutral', slip: 'neutral', early: 'neutral' }, ritual: { slip: 'disapproval' }, drill: { slip: 'anger' } };
 /* her aim (P16c ruling 5), and who sets out to make the commander fail */
 const AIM = { neutral: 'to keep the commander at the edge and under her rule', affectionate: 'to keep the commander close and safe from going over', playful: 'to see how close she could bring the commander',
   possessive: 'to make the commander’s release hers alone', obsessive: 'to watch every edge, as many as she could', cold: 'the rule kept, nothing more', cruel: 'to push the commander over and have a reason',
@@ -365,7 +367,7 @@ function newRun() {
   return { id, phase: 'idle', t: 0, L: 0, vL: 0, Lp: 0, peak: 0, her: 'build', herT: 0, herFor: 0, speed: 1, rushUntil: 0, feintUntil: 0, nextStroke: 0.6, k: 0,
     want: Math.max(st.edges[0], Math.min(st.edges[1], want)), edges: 0, cycleTop: 0, air: BREATH.max * (1 + 0.1 * S.comp), breathing: false, breathLock: false,
     look: null, count: null, window: null, asked: 0, lastAsk: -9, granted: false, grantedBy: '', lowSaid: -20, closeSaid: -20, lastSay: -9,
-    tally: { edges: 0, rushes: 0, feints: 0, gasps: 0, breaths: 0, looks: 0, lookFaults: 0, asks: 0, answers: [], early: 0, missed: 0, slip: 0, released: 0, dashed: 0, ruined: 0, withheld: 0, lowTime: 0, edgeTime: 0, onHand: 0, highest: 0 } };
+    tally: { edges: 0, rushes: 0, feints: 0, gasps: 0, breaths: 0, looks: 0, lookFaults: 0, asks: 0, improper: 0, answers: [], early: 0, missed: 0, slip: 0, released: 0, dashed: 0, ruined: 0, withheld: 0, lowTime: 0, edgeTime: 0, onHand: 0, highest: 0 } };
 }
 function begin() {
   audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume();
@@ -388,7 +390,7 @@ function herStep(dt) {
   if (G.her === 'build') {
     G.speed = st.steady ? 1 : clamp(0.55 + 2.4 * (target - G.Lp), 0.4, 1.7);
     if (G.Lp >= Math.min(target, LINE - 0.03) - 0.04 || (G.herT > 14 && G.Lp >= ZONE)) { G.her = 'hover'; // at her target, or at the line for a holder who aims past it; or she settles for the edge after a long push G.herT = 0; G.herFor = hrand(st.hover[0], st.hover[1], `hover|${k}`) * tempo; G.k++; if (G.t - G.closeSaid > 8 && hash01(`closeSay|${k}`) < st.talk) { G.closeSaid = G.t; say(line('close')); setFace(faceOf('close')); }
-      if (!G.look && hash01(`look|${k}`) < st.look) startLook(); }
+      if (!G.look && !G.count && !G.window && !G.ending && hash01(`look|${k}`) < st.look) startLook(); }
     else if (G.herT >= G.rushAt) { G.rushAt = Infinity; G.rushUntil = G.t + hrand(1, 1.8, `rushL|${k}`); G.tally.rushes++; if (hash01(`rushSay|${k}`) < st.talk) say(line('rush')); }
     else if (G.herT >= G.feintAt) { G.feintAt = Infinity; G.feintUntil = G.t + hrand(0.6, 1.1, `feintL|${k}`); G.tally.feints++; if (hash01(`feintSay|${k}`) < st.talk * 0.5) say(line('feint')); }
     if (G.herT > 9 && G.Lp < 0.4 && G.t - G.lowSaid > 10) { G.lowSaid = G.t; say(line('low')); setFace(faceOf('low')); }
@@ -447,6 +449,7 @@ function step(dt) {
   if (G.L >= ZONE) { G.cycleTop = Math.max(G.cycleTop, G.L); G.tally.edgeTime += dt; }
   if (G.L < 0.4) G.tally.lowTime += dt;
   // "look at me"
+  if (G.look && (G.count || G.window)) G.look = null;
   if (G.look) {
     const lk = G.look;
     if (G.t > lk.at + LOOK.grace) { if (zone === 'face') lk.onFor += dt; else if (!lk.faulted) { lk.faulted = true; G.tally.lookFaults++; say(line('looked')); setFace(faceOf('looked')); } }
@@ -472,6 +475,10 @@ function ask() {
   if (G.t - G.lastAsk < 4) { G.lastAsk = G.t; G.tally.answers.push('too soon again'); say(line('no')); return; }
   G.lastAsk = G.t;
   if (G.L < ASK_FROM) { G.tally.answers.push('already?'); say(line('already')); return; }
+  // round 3 (author asked what "ask properly" means): a holder with `form` (regal) answers only an asking made properly: looking up at
+  // her face, and at the edge (in her zone), not before; any other asking is "no. ask properly." (the first time, the body is told how)
+  if (st.form && !(G.zone === 'face' && G.L >= ZONE)) { G.tally.answers.push('not properly'); G.tally.improper++; say(line('improper')); setFace(faceOf('improper'));
+    if (!G.toldForm) { G.toldForm = true; setTimeout(() => feel(G.zone !== 'face' ? 'She wants to be asked looking up at her.' : 'She wants to be asked at the edge, not before.'), 900); } return; }
   // her answer: weighed by style; "yes" only once she has had most of her edges; "earn" raises her count
   const w = { ...st.ask }; if (G.edges < G.want - 1) { w.yes = 0; } if (S.manner.warmth > 0) w.yes += S.manner.warmth; if (S.manner.warmth < 0) w.no -= S.manner.warmth;
   const tot = Object.values(w).reduce((a, b) => a + Math.max(0, b), 0) || 1; let r = hash01(`ask|${G.id}|${n}`) * tot, ans = 'no';
@@ -482,6 +489,7 @@ function ask() {
   else say(line(ans));
 }
 function startCount(by) {
+  G.look = null; // round 3 (author): no "look at me" once she is counting; a look in progress is dropped, never a fault
   G.granted = true; G.grantedBy = by; const quick = S.style === 'cold';
   G.count = { at: G.t, step: quick ? 3 : 0 };
   const next = () => {
@@ -617,6 +625,7 @@ function digest() {
   const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`), cap = (x) => x[0].toUpperCase() + x.slice(1);
   if (t.dashed) parts.push(`${cap(times(t.dashed))} she said yes, counted, and stopped on "one".`);
   if (t.asks) parts.push(`The commander asked her ${times(t.asks)} (${t.answers.join(', ')}).`);
+  if (t.improper) parts.push(`The commander asked her ${times(t.improper)} without the form she wants.`);
   if (t.lookFaults) parts.push(`She told the commander to look at her and the commander looked away ${t.lookFaults === 1 ? 'once' : `${t.lookFaults} times`}.`);
   // against her expectation: where she expected the commander to give, by style and composure
   const expect = { cruel: 1, vindictive: 1.5, playful: 2.5, possessive: 3, obsessive: 3, regal: 3, neutral: 3, cold: 3, clinical: 3, drill: 3.5, ritual: 3, affectionate: 2.5 }[S.style] + 0.4 * S.comp;
@@ -639,6 +648,7 @@ function digest() {
   if (G.wear.at >= 0.6) notes.push([0.65, `how little it takes now, after ${G.since} days`]);
   if (t.lookFaults) notes.push([Math.min(1, 0.45 * ck), 'the commander looking away when told to look at her']);
   if (t.edges >= G.want && how !== 'slip') notes.push([0.55, `${num(t.edges)} edges held`]);
+  if (t.improper) notes.push([0.5, 'being asked without the form she wants']);
   if (t.asks >= 3) notes.push([0.45, 'how often the commander asked']);
   if (t.gasps >= 2) notes.push([0.4, 'the breath catching, again and again']);
   notes.sort((a, b) => b[0] - a[0]);
