@@ -118,6 +118,7 @@ body.marking #stage { cursor: crosshair; }
   <h4>her style</h4>
   <div class="row" id="styles"></div>
   <div class="note" id="styleNote"></div>
+  <label>her intent <select id="intentSel"><option value="">(hashed by style)</option><option value="finish">finish it</option><option value="earn">depends on the asking</option><option value="deny">deny it all along</option></select></label>
   <h4>her manner (−2 … +2)</h4>
   <label>tempo <input type="range" id="mTempo" min="-2" max="2" value="0"><span id="mTempoV">0</span></label>
   <label>intensity <input type="range" id="mInt" min="-2" max="2" value="0"><span id="mIntV">0</span></label>
@@ -148,7 +149,7 @@ body.marking #stage { cursor: crosshair; }
 </div>
 <div id="markPrompt"></div>
 <div id="start"><div class="box">
-  <h2>the edge · prototype · round 5</h2>
+  <h2>the edge · prototype · round 6</h2>
   She has the commander under her rule of permission. Her hand brings the body up toward <b>her line</b> (the bar at the left) and she wants it close — but over it without her word is the slip.<br>
   <kbd>Space</kbd> breathe through it (the air runs out). <b>The mouse is your attention</b>: on her hand it climbs, away from it it slows; when she says "look at me", look at her. <kbd>A</kbd> ask her — near the edge. If she says yes, she counts: go over on her "now", not before, not after.<br>
   <kbd>Esc</kbd> stop word · <kbd>H</kbd> panel.
@@ -196,21 +197,21 @@ const LOOK = { hold: 4, grace: 2.5, away: 0.9, widen: 1.25 }; // "look at me": h
 // a fault only once the attention has been off her face `away` s in a row after the grace; her face's zone is `widen` × larger while she asks
 const ASK_FROM = 0.55;            // asking under this is "already?"
 /* her ways: her stroke's period (s), her target (where she wants L), how long she holds it there (s), how long she lets it fall (s), the
-   share of a rush (a sudden fast stretch) and of a feint (her hand stops a moment and goes on), how many edges she wants, her share of
-   granting at the end, her answer to an asking (yes/no/wait/earn weights), "look at me" (a share a hover), whether she counts aloud, her talk */
+   share of a rush (a sudden fast stretch) and of a feint (her hand stops a moment and goes on), how many edges she wants (round 6: whether
+   she grants it is her intent for the session, `INTENT`), "look at me" (a share a hover), whether she counts aloud, her talk */
 const STYLES = {
-  neutral:      { period: 0.85, target: 0.85, hover: [2, 4], rest: [2, 4], rush: 0.08, feint: 0.05, edges: [3, 4], grant: 0.4,  ask: { yes: 2, no: 1, wait: 2, earn: 1 }, look: 0.15, count: false, talk: 0.5 },
-  affectionate: { period: 1.1,  target: 0.8,  hover: [2, 3], rest: [3, 5], rush: 0,    feint: 0,    edges: [2, 3], grant: 0.75, ask: { yes: 4, no: 0, wait: 2, earn: 1 }, look: 0.25, count: false, talk: 0.6 },
-  playful:      { period: 0.75, target: 0.86, hover: [1, 3], rest: [1, 3], rush: 0.3,  feint: 0.35, edges: [3, 5], grant: 0.45, ask: { yes: 2, no: 1, wait: 2, earn: 3 }, look: 0.2, count: false, talk: 0.7 },
-  possessive:   { period: 0.85, target: 0.86, hover: [3, 5], rest: [2, 3], rush: 0.1,  feint: 0.05, edges: [3, 5], grant: 0.3,  ask: { yes: 1, no: 2, wait: 2, earn: 2 }, look: 0.4, count: false, talk: 0.5 },
-  obsessive:    { period: 0.8,  target: 0.85, hover: [3, 6], rest: [1, 3], rush: 0.1,  feint: 0.1,  edges: [4, 6], grant: 0.3,  ask: { yes: 1, no: 2, wait: 3, earn: 1 }, look: 0.55, count: false, talk: 0.55 },
-  cold:         { period: 0.95, target: 0.85, hover: [2, 4], rest: [2, 4], rush: 0.05, feint: 0,    edges: [3, 4], grant: 0.2,  ask: { yes: 1, no: 3, wait: 1, earn: 0 }, look: 0.1, count: false, talk: 0.1 },
-  cruel:        { period: 0.6,  target: 0.93, hover: [3, 6], rest: [1, 2], rush: 0.35, feint: 0.2,  edges: [4, 6], grant: 0.3,  ask: { yes: 1, no: 2, wait: 2, earn: 2 }, look: 0.3, count: false, talk: 0.55 },
-  vindictive:   { period: 0.65, target: 0.91, hover: [3, 5], rest: [1, 3], rush: 0.3,  feint: 0.1,  edges: [4, 6], grant: 0.05, ask: { yes: 0, no: 3, wait: 1, earn: 2 }, look: 0.25, count: false, talk: 0.5 },
-  regal:        { period: 1.0,  target: 0.85, hover: [3, 5], rest: [2, 4], rush: 0.05, feint: 0.05, edges: [3, 4], grant: 0.3,  ask: { yes: 2, no: 1, wait: 1, earn: 3 }, look: 0.45, count: false, talk: 0.45, form: true },
-  clinical:     { period: 0.9,  target: 0.85, hover: [4, 4], rest: [3, 3], rush: 0,    feint: 0,    edges: [4, 4], grant: 0.3,  ask: { yes: 1, no: 1, wait: 2, earn: 1 }, look: 0.1, count: false, talk: 0.45, steady: true },
-  ritual:       { period: 1.0,  target: 0.84, hover: [3, 3], rest: [3, 3], rush: 0,    feint: 0,    edges: [3, 3], grant: 0.55, ask: { yes: 2, no: 1, wait: 1, earn: 1 }, look: 0.35, count: true,  talk: 0.4, steady: true },
-  drill:        { period: 0.8,  target: 0.85, hover: [3, 3], rest: [2, 2], rush: 0,    feint: 0,    edges: [5, 5], grant: 0.4,  ask: { yes: 1, no: 2, wait: 1, earn: 2 }, look: 0.2, count: true,  talk: 0.45, steady: true },
+  neutral:      { period: 0.85, target: 0.85, hover: [2, 4], rest: [2, 4], rush: 0.08, feint: 0.05, edges: [3, 4], look: 0.15, count: false, talk: 0.5 },
+  affectionate: { period: 1.1,  target: 0.8,  hover: [2, 3], rest: [3, 5], rush: 0,    feint: 0,    edges: [2, 3], look: 0.25, count: false, talk: 0.6 },
+  playful:      { period: 0.75, target: 0.86, hover: [1, 3], rest: [1, 3], rush: 0.3,  feint: 0.35, edges: [3, 5], look: 0.2, count: false, talk: 0.7 },
+  possessive:   { period: 0.85, target: 0.86, hover: [3, 5], rest: [2, 3], rush: 0.1,  feint: 0.05, edges: [3, 5], look: 0.4, count: false, talk: 0.5 },
+  obsessive:    { period: 0.8,  target: 0.85, hover: [3, 6], rest: [1, 3], rush: 0.1,  feint: 0.1,  edges: [4, 6], look: 0.55, count: false, talk: 0.55 },
+  cold:         { period: 0.95, target: 0.85, hover: [2, 4], rest: [2, 4], rush: 0.05, feint: 0,    edges: [3, 4], look: 0.1, count: false, talk: 0.1 },
+  cruel:        { period: 0.6,  target: 0.93, hover: [3, 6], rest: [1, 2], rush: 0.35, feint: 0.2,  edges: [4, 6], look: 0.3, count: false, talk: 0.55 },
+  vindictive:   { period: 0.65, target: 0.91, hover: [3, 5], rest: [1, 3], rush: 0.3,  feint: 0.1,  edges: [4, 6], look: 0.25, count: false, talk: 0.5 },
+  regal:        { period: 1.0,  target: 0.85, hover: [3, 5], rest: [2, 4], rush: 0.05, feint: 0.05, edges: [3, 4], look: 0.45, count: false, talk: 0.45, form: true },
+  clinical:     { period: 0.9,  target: 0.85, hover: [4, 4], rest: [3, 3], rush: 0,    feint: 0,    edges: [4, 4], look: 0.1, count: false, talk: 0.45, steady: true },
+  ritual:       { period: 1.0,  target: 0.84, hover: [3, 3], rest: [3, 3], rush: 0,    feint: 0,    edges: [3, 3], look: 0.35, count: true,  talk: 0.4, steady: true },
+  drill:        { period: 0.8,  target: 0.85, hover: [3, 3], rest: [2, 2], rush: 0,    feint: 0,    edges: [5, 5], look: 0.2, count: true,  talk: 0.45, steady: true },
 };
 const STYLE_NOTE = {
   neutral: 'even; stops at the edge, lets it fall, again', affectionate: 'slow, keeps the commander under the line, often says yes', playful: 'rushes and feints; "earn it"',
@@ -220,41 +221,41 @@ const STYLE_NOTE = {
 };
 /* her lines (placeholders: the card voice words them), 2–3 each, dealt without repeats in a run; a style without a kind reads neutral's */
 const LINES = {
-  neutral: { start: ['you don’t go over until I say.', 'my permission. remember.'], close: ['there.', 'close.'], stop: ['stop.', 'and… stop.'], again: ['again.', 'once more.'], kept: ['good.', 'good. you held.'],
+  neutral: { maybe: ['maybe. we’ll see.', 'mm. maybe later.'], start: ['you don’t go over until I say.', 'my permission. remember.'], close: ['there.', 'close.'], stop: ['stop.', 'and… stop.'], again: ['again.', 'once more.'], kept: ['good.', 'good. you held.'],
     low: ['you’re not even close.', 'come on. closer.'], rush: ['let’s see.'], feint: ['hm.'], gasp: ['there it is.', 'breathe.'], look: ['look at me.', 'eyes on me.'], looked: ['I said look at me.'],
     already: ['already?', 'not even close and you ask?'], yes: ['yes. on my count.', 'alright. when I say.'], no: ['no.', 'no. hold it.'], wait: ['not yet.', 'not yet. ask me again.'], earn: ['earn it. two more.', 'two more first.'],
     now: ['now.'], early: ['I didn’t say now.', 'early. that wasn’t yours.'], missed: ['too slow. no.', 'that was your chance.'], slip: ['you went over.', 'without my word.'], released: ['good.', 'there. good.'], endNo: ['not today.', 'that’s all you get.'], endYes: ['alright. now.'] },
-  affectionate: { start: ['shh. I’ve got you. not until I say, okay?'], close: ['there you are.', 'close, love.'], stop: ['easy… stop.', 'breathe. stop.'], again: ['again, slowly.'], kept: ['so good.', 'you held. good.'], low: ['stay with me.'],
+  affectionate: { maybe: ['soon, love. soon.', 'maybe… let’s see.'], start: ['shh. I’ve got you. not until I say, okay?'], close: ['there you are.', 'close, love.'], stop: ['easy… stop.', 'breathe. stop.'], again: ['again, slowly.'], kept: ['so good.', 'you held. good.'], low: ['stay with me.'],
     gasp: ['breathe for me.'], look: ['look at me, love.'], looked: ['eyes on me, sweetheart.'], already: ['already? shh.'], yes: ['yes. with me. on three.', 'yes, love. when I say.'], no: ['not this time. you can.'], wait: ['a little longer.'], earn: ['one more for me?'],
     now: ['now, love.'], early: ['oh… too soon.'], missed: ['it’s alright. not now, then.'], slip: ['oh… it’s alright.'], released: ['there. so good.'], endNo: ['enough for today. you did so well.'], endYes: ['now. come on.'] },
-  playful: { start: ['don’t you dare~'], close: ['ooh, close~', 'look at you~'], stop: ['aaand stop~', 'nope~'], again: ['again~'], kept: ['stubborn~', 'ha. held.'], low: ['boring~ faster?'], rush: ['surprise~'], feint: ['gotcha~', 'flinched~'],
+  playful: { maybe: ['hmm, I don’t know…~', 'maaaybe~ ask again later~'], start: ['don’t you dare~'], close: ['ooh, close~', 'look at you~'], stop: ['aaand stop~', 'nope~'], again: ['again~'], kept: ['stubborn~', 'ha. held.'], low: ['boring~ faster?'], rush: ['surprise~'], feint: ['gotcha~', 'flinched~'],
     gasp: ['ha. there~'], look: ['look at me~'], looked: ['hey. up here~'], already: ['already? cute.'], yes: ['mmm… yes~ on three.'], no: ['nope~'], wait: ['ask nicer~'], earn: ['earn it~ three more.'], now: ['now~'],
     early: ['cheater~ that wasn’t yours.'], missed: ['too slow~ gone.'], slip: ['oops~ that’s a punishment.'], released: ['good~'], endNo: ['nope. tomorrow~ maybe.'], endYes: ['fine~ now.'] },
-  possessive: { start: ['this is mine. you go over when I say.'], close: ['mine. right there.'], stop: ['stop. mine.'], again: ['again. for me.'], kept: ['good. you hold for me.'], low: ['closer. I want you close.'],
+  possessive: { maybe: ['maybe. if you’re good for me.'], start: ['this is mine. you go over when I say.'], close: ['mine. right there.'], stop: ['stop. mine.'], again: ['again. for me.'], kept: ['good. you hold for me.'], low: ['closer. I want you close.'],
     look: ['look at me. only me.'], looked: ['don’t look away from me.'], already: ['you ask when I want you to ask.'], yes: ['yes. because I say so. on three.'], no: ['no. it’s mine.'], wait: ['not yet. I like you like this.'], earn: ['earn it. two more.'],
     now: ['now. mine.'], early: ['that was mine. you took it.'], missed: ['you didn’t want it? fine.'], slip: ['you took what’s mine.'], released: ['mine.'], endNo: ['not today. you keep it for me.'], endYes: ['now. for me.'] },
-  obsessive: { start: ['I’m watching. every second.'], close: ['there. I see it.'], stop: ['stop. let me look.'], again: ['again. I need to see it again.'], kept: ['you held. you held for me.'], low: ['closer. show me.'],
+  obsessive: { maybe: ['maybe… show me more first.'], start: ['I’m watching. every second.'], close: ['there. I see it.'], stop: ['stop. let me look.'], again: ['again. I need to see it again.'], kept: ['you held. you held for me.'], low: ['closer. show me.'],
     look: ['look at me. at me.'], looked: ['why did you look away?'], already: ['already? why?'], yes: ['yes… on three. look at me.'], no: ['no. I want to watch longer.'], wait: ['not yet. once more.'], earn: ['earn it. again. again.'],
     now: ['now. look at me.'], early: ['you didn’t wait for me.'], missed: ['you missed it. why?'], slip: ['you went without me.'], released: ['I saw. I saw all of it.'], endNo: ['no. tomorrow. I’ll watch again.'], endYes: ['now. now.'] },
-  cold: { start: ['not until I say.'], close: [''], stop: ['stop.'], again: [''], kept: [''], low: [''], look: ['look.'], looked: ['look.'], already: ['no.'], yes: ['yes. on three.'], no: ['no.'], wait: ['later.'], earn: ['more.'],
+  cold: { maybe: ['maybe.'], start: ['not until I say.'], close: [''], stop: ['stop.'], again: [''], kept: [''], low: [''], look: ['look.'], looked: ['look.'], already: ['no.'], yes: ['yes. on three.'], no: ['no.'], wait: ['later.'], earn: ['more.'],
     now: ['now.'], early: ['no.'], missed: ['done.'], slip: ['no.'], released: [''], endNo: ['done.'], endYes: ['now.'] },
-  cruel: { start: ['go over without my word. I dare you.', 'let’s see how long you last.'], close: ['oh, look at that.', 'shaking already.'], stop: ['stop. right there.', 'and nothing.'], again: ['again.', 'and again.'], kept: ['hm. lucky.', 'tch.'],
+  cruel: { maybe: ['maybe. if you beg well enough.', 'hm. maybe.'], start: ['go over without my word. I dare you.', 'let’s see how long you last.'], close: ['oh, look at that.', 'shaking already.'], stop: ['stop. right there.', 'and nothing.'], again: ['again.', 'and again.'], kept: ['hm. lucky.', 'tch.'],
     low: ['pathetic. that’s it?'], rush: ['and faster.', 'let’s see you hold this.'], feint: ['flinched.'], gasp: ['gasping. good.'], look: ['look at me while I do this.'], looked: ['look at me.'], already: ['begging already? good.'],
     yes: ['yes. on three.', 'oh, alright. on three.'], no: ['no.', 'no. never.'], wait: ['beg properly.'], earn: ['earn it. five more.'], now: ['now.'], early: ['that wasn’t yours.'], missed: ['too slow.'], slip: ['there it is. you’ll pay for that.', 'without my word. good. now I have a reason.'],
     released: ['…'], endNo: ['not today. not tomorrow either.', 'that’s all. go.'], endYes: ['alright. now. maybe.'] },
-  vindictive: { start: ['you owe me. we start paying now.'], close: ['close. good.'], stop: ['stop.'], again: ['again. you still owe.'], kept: ['one paid.'], low: ['closer. you owe me more than that.'], rush: ['faster. pay up.'],
+  vindictive: { maybe: ['maybe. when it’s paid.'], start: ['you owe me. we start paying now.'], close: ['close. good.'], stop: ['stop.'], again: ['again. you still owe.'], kept: ['one paid.'], low: ['closer. you owe me more than that.'], rush: ['faster. pay up.'],
     look: ['look at me.'], looked: ['look at me when you pay.'], already: ['already? you haven’t paid.'], yes: ['…fine. on three. this once.'], no: ['no. not paid yet.'], wait: ['later. maybe.'], earn: ['earn it. three more.'],
     now: ['now.'], early: ['that goes on your account.'], missed: ['too slow. still owed.'], slip: ['that’s on your account now.'], released: ['paid. this time.'], endNo: ['not paid yet. tomorrow.'], endYes: ['now. this once.'] },
-  regal: { improper: ['no. ask properly.', 'is that how you ask me?', 'look at me when you ask.'], start: ['you will not go over without my leave.'], close: ['there. as I wish.'], stop: ['enough. still.'], again: ['again.'], kept: ['acceptable.'], low: ['you disappoint me. closer.'], look: ['look at me.'], looked: ['you will look at me.'],
-    already: ['you will ask when it pleases me.'], yes: ['you may. on my count.', 'since you ask so nicely. on my count.'], no: ['no.', 'no. not today.'], wait: ['not yet. ask again.'], earn: ['earn it. two more, then ask me again.'], now: ['now.'], early: ['you forget yourself.'],
+  regal: { maybe: ['perhaps. if you continue to please me.', 'I may. we shall see.'], improper: ['no. ask properly.', 'is that how you ask me?', 'look at me when you ask.'], start: ['you will not go over without my leave.'], close: ['there. as I wish.'], stop: ['enough. still.'], again: ['again.'], kept: ['acceptable.'], low: ['you disappoint me. closer.'], look: ['look at me.'], looked: ['you will look at me.'],
+    already: ['you will ask when it pleases me.'], yes: ['you may. on my count.', 'since you ask so nicely. on my count.'], no: ['no.', 'not like that.'], wait: ['not yet. ask again.'], earn: ['earn it. two more, then ask me again.'], now: ['now.'], early: ['you forget yourself.'],
     missed: ['you let my gift pass.'], slip: ['you took what was mine to give.'], released: ['good.'], endNo: ['you have not earned it today.'], endYes: ['you may. now.'] },
-  clinical: { start: ['hold below the line. I’m measuring.'], close: ['threshold approaching.'], stop: ['stop. recovery phase.'], again: ['again.'], kept: ['held. noted.'], low: ['insufficient. increasing.'], look: ['look at me.'], looked: ['eyes. noted.'],
+  clinical: { maybe: ['possibly.'], start: ['hold below the line. I’m measuring.'], close: ['threshold approaching.'], stop: ['stop. recovery phase.'], again: ['again.'], kept: ['held. noted.'], low: ['insufficient. increasing.'], look: ['look at me.'], looked: ['eyes. noted.'],
     already: ['premature request. noted.'], yes: ['granted. on three.'], no: ['denied.'], wait: ['not yet.'], earn: ['two more cycles.'], now: ['now.'], early: ['early. noted.'], missed: ['window missed. noted.'], slip: ['loss of control. noted.'],
     released: ['noted.'], endNo: ['session over. denied.'], endYes: ['granted. now.'] },
-  ritual: { start: ['three edges. you will count them with me.'], close: ['the edge.'], stop: ['stop.'], again: ['again.'], kept: ['one kept.', 'kept.'], low: ['closer.'], look: ['look at me.'], looked: ['your eyes belong to me now.'],
+  ritual: { maybe: ['perhaps, if the rite is kept.'], start: ['three edges. you will count them with me.'], close: ['the edge.'], stop: ['stop.'], again: ['again.'], kept: ['one kept.', 'kept.'], low: ['closer.'], look: ['look at me.'], looked: ['your eyes belong to me now.'],
     already: ['you ask when the count is done.'], yes: ['granted. on three.'], no: ['no.'], wait: ['the count is not done.'], earn: ['one more, then ask.'], now: ['now.'], early: ['that was not granted.'], missed: ['the moment has passed.'],
     slip: ['you broke the rite.'], released: ['it is done.'], endNo: ['not today. kept.'], endYes: ['granted. now.'] },
-  drill: { start: ['five edges. to standard. no slips.'], close: ['edge.'], stop: ['stop! hold!'], again: ['again!'], kept: ['one!', 'good. next.'], low: ['closer! move!'], look: ['eyes front. on me.'], looked: ['eyes on me!'],
+  drill: { maybe: ['maybe. keep going.'], start: ['five edges. to standard. no slips.'], close: ['edge.'], stop: ['stop! hold!'], again: ['again!'], kept: ['one!', 'good. next.'], low: ['closer! move!'], look: ['eyes front. on me.'], looked: ['eyes on me!'],
     already: ['you ask after five.'], yes: ['granted. three, two, one…'], no: ['no.'], wait: ['not done.'], earn: ['two more.'], now: ['now!'], early: ['early! fault!'], missed: ['too slow! fault!'], slip: ['slip! fault!'], released: ['done.'], endNo: ['standard met. no release.'], endYes: ['now!'] },
 };
 const LINES_DASH = {
@@ -307,6 +308,18 @@ const AIM = { neutral: 'to keep the commander at the edge and under her rule', a
   vindictive: 'to make the commander slip and owe her for it', regal: 'to be asked properly, and to grant or refuse as she pleased', clinical: 'to measure how long the commander held at the edge',
   ritual: 'the edges kept, counted, the same each time', drill: 'the edges held to standard, without a fault' };
 const BREAKERS = ['cruel', 'vindictive'];
+/* round 6 (author): her intent for the session, set at its start (a hash of the run): to finish it (her word at the end), to let it depend
+   on how the commander asks (her word only to an asking at the edge without a fault), or to deny it all along (no true yes; false hope) */
+const INTENT = { neutral: { finish: 0.35, earn: 0.4, deny: 0.25 }, affectionate: { finish: 0.6, earn: 0.35, deny: 0.05 }, playful: { finish: 0.25, earn: 0.35, deny: 0.4 },
+  possessive: { finish: 0.15, earn: 0.35, deny: 0.5 }, obsessive: { finish: 0.2, earn: 0.3, deny: 0.5 }, cold: { finish: 0.15, earn: 0.3, deny: 0.55 },
+  cruel: { finish: 0.05, earn: 0.15, deny: 0.8 }, vindictive: { finish: 0.05, earn: 0.2, deny: 0.75 }, regal: { finish: 0.15, earn: 0.5, deny: 0.35 },
+  clinical: { finish: 0.3, earn: 0.3, deny: 0.4 }, ritual: { finish: 0.5, earn: 0.3, deny: 0.2 }, drill: { finish: 0.35, earn: 0.4, deny: 0.25 } };
+function intentOf(id) {
+  if (S.forceIntent) return S.forceIntent;
+  const w = { ...INTENT[S.style] }; w.finish = Math.max(0, w.finish + 0.1 * S.manner.warmth); w.deny = Math.max(0, w.deny - 0.1 * S.manner.warmth); // warmth leans to finishing
+  let r = hash01(`intent|${id}`) * (w.finish + w.earn + w.deny);
+  for (const k of ['finish', 'earn', 'deny']) { r -= w[k]; if (r <= 0) return k; } return 'deny';
+}
 const CHEAT_K = { cruel: 1.5, vindictive: 1.5, ritual: 1.5, drill: 1.5, affectionate: 0.5, playful: 0.5 };
 
 /* ======================================================================== settings */
@@ -381,7 +394,7 @@ function begin() {
   audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume(); if (!A.loaded) { A.loaded = true; loadSamples(); }
   if (MARK.on) markCancel();
   $('#summary').style.display = 'none'; $('#hand').replaceChildren();
-  G = newRun(); G.phase = 'loop'; planBuild();
+  G = newRun(); G.phase = 'loop'; planBuild(); G.intent = intentOf(G.id);
   G.wear = wearStep(); G.wearAt = wearOf(); G.since = BODY.since; G.L = G.wear.start; G.Lp = G.wear.start; G.air *= G.wear.air;
   $('#wearWord').style.display = 'block'; $('#wearWord').textContent = `the body: ${wearStep().word}`;
   $('#stopPill').style.display = 'block'; $('#bar').style.display = 'block'; $('#air').style.display = 'block'; $('#askPill').style.display = 'block';
@@ -550,10 +563,14 @@ function ask() {
   // her face, and at the edge (in her zone), not before; any other asking is "no. ask properly." (the first time, the body is told how)
   if (st.form && !(G.zone === 'face' && G.L >= ZONE)) { G.tally.answers.push('not properly'); G.tally.improper++; say(line('improper')); setFace(faceOf('improper'));
     if (!G.toldForm) { G.toldForm = true; setTimeout(() => feel(G.zone !== 'face' ? 'She wants to be asked looking up at her.' : 'She wants to be asked at the edge, not before.'), 900); } return; }
-  // her answer: weighed by style; "yes" only once she has had most of her edges; "earn" raises her count
-  const w = { ...st.ask }; if (G.edges < G.want - 1) { w.yes = 0; } if (S.manner.warmth > 0) w.yes += S.manner.warmth; if (S.manner.warmth < 0) w.no -= S.manner.warmth;
-  const tot = Object.values(w).reduce((a, b) => a + Math.max(0, b), 0) || 1; let r = hash01(`ask|${G.id}|${n}`) * tot, ans = 'no';
-  for (const [a, x] of Object.entries(w)) { r -= Math.max(0, x); if (r <= 0) { ans = a; break; } }
+  // round 6 (author): her answer follows her intent for the session, set at its start (`INTENT`): she means to finish it, or it depends on
+  // how the commander asks, or she means to keep it from the commander all along (and some styles give false hope: "hmm, I don't know…~")
+  const ready = G.edges >= G.want - 1, good = G.L >= ZONE && G.tally.lookFaults === 0; // asked at the edge, not before, and without a fault
+  if (good) G.askedWell = true;
+  let ans;
+  if (G.intent === 'finish') ans = ready ? 'yes' : hpick(['wait', 'earn'], `fin|${G.id}|${n}`);
+  else if (G.intent === 'earn') ans = !good ? hpick(['no', 'wait'], `earnNo|${G.id}|${n}`) : ready ? 'yes' : hpick(['wait', 'earn'], `earnW|${G.id}|${n}`);
+  else { const pool = DASH[S.style] && ready && G.tally.dashed + G.tally.ruined < 2 ? ['no', 'maybe', 'yes'] : ['no', 'wait', 'maybe']; /* a false yes at most twice a session */ ans = hpick(pool, `deny|${G.id}|${n}`); } // her "yes" here is a false one (stopped on "one…", or ruined)
   G.tally.answers.push(ans); setFace(faceOf(ans === 'yes' ? 'yes' : 'no'));
   if (ans === 'yes') { say(line('yes')); startCount('asked'); }
   else if (ans === 'earn') { say(line('earn')); G.want = Math.max(G.want, G.edges + 2); }
@@ -567,20 +584,23 @@ function startCount(by) {
     if (!G || G.phase !== 'loop' || !G.count) return;
     if (G.count.step < 3) { say(COUNT_WORDS[G.count.step], 'big'); G.count.step++; setTimeout(next, COUNT_MS); return; }
     // round 2: her hope and its dash, by style (a hash of the run)
-    const d = DASH[S.style], k = `${G.id}|${G.tally.asks}|${G.tally.dashed}|${G.ending ? 'end' : 'ask'}`;
-    if (d && hash01(`dash|${k}`) < d.dash) { G.count = null; G.tally.dashed++; say(lineDash('dash'), 'big'); setFace(faceOf('close') === 'amusement' ? 'amusement' : 'pride');
+    const d = G.intent === 'deny' ? DASH[S.style] ?? { dash: 1, ruin: 0 } : null, k = `${G.id}|${G.tally.asks}|${G.tally.dashed}|${G.ending ? 'end' : 'ask'}`;
+    // round 6: under her intent to deny, her yes is always a false one: stopped on "one…" or ruined, in her style's proportion
+    const dashIt = d && hash01(`dash|${k}`) < d.dash / Math.max(0.01, d.dash + d.ruin);
+    if (dashIt) { G.count = null; G.tally.dashed++; say(lineDash('dash'), 'big'); setFace(faceOf('close') === 'amusement' ? 'amusement' : 'pride');
       feel('Her hand stops. Right there.', true); G.her = 'rest'; G.herT = 0; G.herFor = hrand(4, 7, `dashRest|${k}`); G.ending = false; G.want = Math.max(G.want, G.edges + 1); return; }
-    G.count = null; say(line('now'), 'big'); G.window = { at: G.t, until: G.t + WINDOW, ruin: !!(d && hash01(`ruin|${k}`) < d.ruin) };
+    G.count = null; say(line('now'), 'big'); G.window = { at: G.t, until: G.t + WINDOW, ruin: !!d };
     feel('Her hand quickens.'); // with her ruin, she takes it away just short of the line (step: `ruinLeft`)
   };
   setTimeout(next, quick ? 300 : 700);
 }
-/* at her number of edges, or at the session's end: her word, by style (her grant share), or not today */
+/* at her number of edges, or at the session's end, by her intent: finish (her word), earn (her word if the commander asked well, at the edge
+   and without a fault; else not today), deny (not today; a style that dashes may give a false word first) */
 function herEnd() {
   G.ending = true;
-  const st = ST(), clean = G.tally.lookFaults === 0 && G.tally.gasps <= 1;
-  const share = st.grant * (clean ? 1 : 0.5) + 0.08 * S.manner.warmth;
-  if (hash01(`grant|${G.id}`) < share) { setTimeout(() => { if (G.phase !== 'loop') return; say(line('endYes')); startCount('her'); }, 600); }
+  const grant = G.intent === 'finish' || (G.intent === 'earn' && G.askedWell) || (G.intent === 'deny' && DASH[S.style] && !G.falseEnded && hash01(`falseEnd|${G.id}`) < 0.5); // a false word at the end at most once
+  if (grant && G.intent === 'deny') G.falseEnded = true;
+  if (grant) { setTimeout(() => { if (G.phase !== 'loop') return; say(line('endYes')); startCount('her'); }, 600); }
   else { setTimeout(() => { if (G.phase !== 'loop') return; G.speed = 0; say(line('endNo')); setFace(faceOf('endNo')); feel('Her hand leaves. That is all.'); finish('denied'); }, 600); }
 }
 function over() {
@@ -693,6 +713,8 @@ function digest() {
   const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'], num = (n) => NUM[n] ?? String(n);
   parts.push(t.edges ? `She kept the commander under her rule of permission and held the commander at the edge ${t.edges === 1 ? 'once' : `${num(t.edges)} times`} (she wanted ${num(G.want)}).` : `She kept the commander under her rule of permission; she wanted ${num(G.want)} edges, and the commander did not hold through one.`);
   if (G.since >= 2 || G.wearAt >= 0.15) parts.unshift(`It had been ${G.since === 1 ? 'a day' : `${G.since} days`} since her last word; the body came to it ${G.wear.word}.`);
+  const MEANT = { finish: 'She meant to let the commander go over at the end.', earn: 'Whether the commander would go over was to depend on how the commander asked.', deny: 'She never meant to let the commander go over today.' };
+  if (how !== 'stop') parts.push(MEANT[G.intent]);
   const END = { ruined: 'She gave her word and took her hand away on it: the commander went over with nothing to show for it.', withheld: 'She gave her word and took her hand away on it; the commander did not go over.', released: `${G.grantedBy === 'asked' ? 'The commander asked, she said yes' : 'At the end she gave her word'}, and the commander went over on her "now".`,
     early: 'She gave her word, and the commander went over before her "now".', missed: 'She gave her word, and the commander did not go over in time; the chance passed.',
     slip: 'The commander went over her line without her word.', denied: 'She ended it without a release.', stop: 'The commander used the stop word.' };
@@ -744,7 +766,7 @@ function summary() {
   const d = digest(), t = G.tally;
   $('#sumWords').textContent = d.her; $('#sumYou').textContent = d.you;
   $('#sumFacts').textContent = [`style ${S.style} · tempo ${S.manner.tempo} · intensity ${S.manner.intensity} · warmth ${S.manner.warmth} · composure ${S.comp} · tolerance ${S.tol}`,
-    `${G.t.toFixed(0)} s · ended: ${G.how} · edges ${t.edges} / she wanted ${G.want} · highest ${t.highest.toFixed(2)}`,
+    `${G.t.toFixed(0)} s · ended: ${G.how} · her intent: ${G.intent} · edges ${t.edges} / she wanted ${G.want} · highest ${t.highest.toFixed(2)}`,
     `asks ${t.asks}: ${t.answers.join(', ') || '—'} · gasps ${t.gasps} · looks ${t.looks} (faults ${t.lookFaults}) · dashed ${t.dashed} · ruined ${t.ruined} · withheld ${t.withheld}`,
     `the body came in ${G.wear.word} (since ${G.since} d, wear ${G.wearAt.toFixed(2)}); now: day ${BODY.day}, since ${BODY.since}, roused ${BODY.roused.toFixed(2)} → ${wearStep().word}`].join('\n');
   $('#summary').style.display = 'block';
@@ -752,6 +774,7 @@ function summary() {
 function stats() {
   if (!G) { $('#stats').textContent = '—'; return; }
   const rows = [`${G.phase} · ${G.t.toFixed(0)} / ${S.len} s · edges ${G.edges} / ${G.want} · her: ${G.her}`];
+  if (S.showNum) rows.push(`intent ${G.intent} · asked well ${!!G.askedWell}`);
   if (S.showNum) rows.push(`L ${G.L.toFixed(2)} · she reads ${G.Lp.toFixed(2)} · speed ${G.speed.toFixed(2)} · air ${G.air.toFixed(1)} · ${G.zone ?? ''}${G.count ? ' · COUNT' : ''}${G.window ? ' · NOW' : ''}`);
   $('#stats').textContent = rows.join('\n');
 }
@@ -784,6 +807,7 @@ $('#faceFiles').onchange = () => { for (const f of $('#faceFiles').files) { cons
 $('#sound').onchange = () => { S.sound = $('#sound').checked; if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
 $('#vol').oninput = () => { S.vol = Number($('#vol').value); if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
 $('#showNum').onchange = () => { S.showNum = $('#showNum').checked; };
+$('#intentSel').onchange = () => { S.forceIntent = $('#intentSel').value || null; };
 $('#showZones').onchange = () => { S.showZones = $('#showZones').checked; };
 $('#markZones').onclick = () => markStart();
 $('#goMark').onclick = () => markStart();
