@@ -126,6 +126,8 @@ body.reduced .her-line .ch { animation: none; opacity: 1; }
   <label>sprite <input type="file" id="file" accept="image/*" style="width:170px"></label>
   <label>faces <input type="file" id="faceFiles" accept="image/*" multiple style="width:170px"></label>
   <label><input type="checkbox" id="reduced"> reduced motion</label>
+  <label><input type="checkbox" id="dbgOn"> debug: show what she read and the tiles (prototype only)</label>
+  <div class="note" id="dbg" style="white-space:pre-wrap;display:none"></div>
   <div class="note">Click the tiles in order (or type the number on a tile: 1–9, 0 for the tenth); Backspace takes the last one back. H hides this panel.</div>
 </div>
 <div id="start"><div class="box">
@@ -253,6 +255,8 @@ function assemble(want, k) {
   return new Promise((resolve) => {
     const decoys = []; for (let i = 0; decoys.length < DECOYS(S.cun) && i < 40; i++) { const d = decoyOf(S.kind, want[i % want.length], `${k}|dc${i}`); if (!want.includes(d) && !decoys.includes(d)) decoys.push(d); }
     const all = [...want, ...decoys].map((t, i) => ({ t, h: hash01(`ord|${k}|${t}|${i}`) })).sort((a, b) => a.h - b.h).map((x) => x.t);
+    for (const w of want) if (!all.includes(w)) { all.push(w); console.warn('briefing: an item missing from the tiles was added', w); } // a guard: every item she read is a tile
+    $('#dbg').textContent = `she read: ${want.join(' · ')}\ntiles: ${all.join(' · ')}`; // prototype only (the debug line)
     const mine = []; const ans = $('#answer'), tiles = $('#tiles');
     const drawAns = () => { ans.replaceChildren(...want.map((_, i) => { const s = document.createElement('div'); s.className = 'slot' + (mine[i] ? ' filled' : ''); s.textContent = mine[i] ?? String(i + 1); return s; })); };
     tiles.replaceChildren(...all.map((t, i) => { const b = document.createElement('div'); b.className = 'tile'; b.textContent = `${i < 10 ? `${(i + 1) % 10} · ` : ''}${t}`; b.dataset.t = t; b.onclick = () => take(b); return b; }));
@@ -346,6 +350,7 @@ const note = () => { $('#note').textContent = `her span ${SPAN(S.intel)} (backwa
 for (const [id, key] of [['intel', 'intel'], ['voice', 'voice'], ['ins', 'ins'], ['cun', 'cun'], ['from', 'from']]) $(`#${id}`).oninput = () => { S[key] = Number($(`#${id}`).value); $(`#${id}V`).textContent = $(`#${id}`).value; note(); };
 note();
 $('#kindSel').onchange = () => { S.kind = $('#kindSel').value; };
+$('#dbgOn').onchange = () => { $('#dbg').style.display = $('#dbgOn').checked ? 'block' : 'none'; };
 $('#reduced').checked = S.reduced; $('#reduced').onchange = () => { S.reduced = $('#reduced').checked; document.body.classList.toggle('reduced', S.reduced); };
 $('#file').onchange = () => { const f = $('#file').files[0]; if (f) { ASSETS.her = URL.createObjectURL(f); FACEST = { label: null, src: null }; setFace('neutral'); } };
 $('#faceFiles').onchange = () => { for (const f of $('#faceFiles').files) { const name = f.name.toLowerCase(), label = LABELS.find((l) => name.startsWith(l)); if (label) (faces[label] ??= []).push(URL.createObjectURL(f)); } FACEST = { label: null, src: null }; setFace('neutral'); };
