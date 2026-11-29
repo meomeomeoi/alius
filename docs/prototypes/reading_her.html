@@ -1,43 +1,116 @@
 <!doctype html>
+<!--
+  P16c reference prototype: READING HER (P16b §6.8; P15 §15.8 `her_silence` / mood reading).
+  Round 1 (rebuilt from scratch, 2026-11-29), in design with the author.
+  Author's rulings:
+    - Scheme A: live continuous silent scene + gaze/attention (mouse = where the commander looks: her face, her hands/work, or away/eyes down).
+      Looking at her face catches micro-expressions and subtle facial cues; looking at her hands catches early object/gesture cues; looking away
+      is safe when she glances up (or the reverse for possessive/obsessive, who want the commander's eyes on them).
+    - Personal tells + context: each woman carries three recurring personal tells (concentration habit, quiet-need tic, warning/impatience tell —
+      standing in for `expectations.tells`, P15 §15.3) with no HUD hints (P16b §6.8); the player learns *her* from context and reactions, while
+      commander `memory` quietly recalls a familiar tell once seen.
+    - Four full activity scenarios (desk reports, unwinding after a run, gear maintenance, getting ready) structured in the exact schema the
+      extension's pre-game LLM call supplies before play starts (the engine owns timing, ambient rhythm, gaze, faces, choices, resolution, digest).
+    - No meter is shown (P15 §15.8); no text gives the commander a pronoun or a feeling (lore §0; P15 §16.1); no face `desire` (P16c ruling 4);
+      every game pick is a hash (`fnv1a` + `fmix`), zero rng draws in game logic.
+    npm run proto -- reading_her [--sprite <png|webp|svg>]
+  Copied patterns: her two face layers, zone marker and digest from edge.html; sensory lines from her_activity.html; audio kit from balance.html.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Alius · Reading her</title>
+<title>Alius · reading her · prototype</title>
 <style>
 @font-face { font-family: "Caveat"; src: url("%%ASSET:fonts/hand-caveat-400.woff2%%") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 300; src: url("%%ASSET:fonts/inter-300.woff2%%") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 400; src: url("%%ASSET:fonts/inter-400.woff2%%") format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("%%ASSET:fonts/ibm-plex-mono-400.woff2%%") format("woff2"); }
-:root { --her: #e7b5ff; --cmd: #3b97ff; --glass: rgba(14, 12, 20, 0.62); --line: rgba(255, 255, 255, 0.12); --ink: #ece8f2; --dim: rgba(236, 232, 242, 0.55); }
+:root { --her: #d9a7ff; --cmd: #7bb4ff; --warm: #f2c98a; --glass: rgba(12, 11, 18, 0.62); --line: rgba(255, 255, 255, 0.12); --ink: #ece8f2; --dim: rgba(236, 232, 242, 0.56); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink); font-family: Inter, system-ui, sans-serif; font-weight: 300; }
-#stage { position: fixed; inset: 0; overflow: hidden; }
-#world { position: absolute; inset: -4%; }
-#backdrop { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(5px) brightness(.5); }
-.her { position: absolute; left: 0; top: 0; user-select: none; -webkit-user-drag: none; transition-property: opacity; transition-timing-function: ease; }
-#vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 45% 50%, transparent 45%, rgba(0,0,0,.78) 100%); }
-/* her hand: letter by letter (debate.html's) */
-#hand { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
-.her-line { position: absolute; left: 57vw; transform: translateX(-50%); width: min(640px, 40vw); text-align: center; font: 36px Caveat, cursive; color: var(--her); line-height: 1.05;
-  text-shadow: 0 0 2px rgba(0,0,0,.9), 0 0 14px rgba(0,0,0,.85); transition: opacity .6s; }
+#stage { position: fixed; inset: 0; overflow: hidden; cursor: none; }
+#world { position: absolute; inset: -5%; will-change: transform, filter; }
+#backdrop { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(3.5px) brightness(.52) saturate(.9); transition: filter .8s ease; }
+.her { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; will-change: transform, filter, opacity; user-select: none; -webkit-user-drag: none; transition-property: opacity; transition-timing-function: ease; }
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+#vig { position: absolute; inset: 0; pointer-events: none; z-index: 4; background: radial-gradient(ellipse at 50% 50%, transparent 46%, rgba(0,0,0,.78) 100%); }
+#tension { position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .45s ease;
+  background: radial-gradient(ellipse 68% 62% at 50% 45%, rgba(0,0,0,0) 48%, rgba(145,42,68,.55) 100%); }
+#glanceWash { position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .35s ease;
+  background: radial-gradient(ellipse 56% 52% at 50% 34%, color-mix(in srgb, var(--her) 14%, transparent) 0%, rgba(0,0,0,0) 68%); }
+
+/* spatial sensory cues (her_activity.html's .sense): float beside face, hands or room — never covering her face */
+#senses { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.sense { position: absolute; max-width: 340px; font: 300 italic 16.5px/1.42 Inter, sans-serif; color: rgba(242,238,248,.92);
+  text-shadow: 0 1px 4px #000, 0 0 10px rgba(0,0,0,.95), 0 0 22px rgba(0,0,0,.9); opacity: 0; transform: translate(-50%, 6px);
+  transition: opacity .85s ease, transform 5.2s ease-out; }
+.sense.on { opacity: 1; transform: translate(-50%, -8px); }
+.sense.gone { opacity: 0; }
+.sense.face { color: color-mix(in srgb, var(--her) 36%, #f8f4ff); }
+.sense.hands { color: #fae9ce; }
+.sense.sound { color: rgba(212,224,242,.82); font-size: 15.5px; }
+.sense.tell { color: #ffe8c2; }
+.sense.faint { opacity: 0; color: rgba(226,222,238,.68); font-size: 15px; }
+.sense.faint.on { opacity: .78; }
+
+/* her hand (edge.html's write-on, only when she actually speaks) */
+#hand { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.her-line { position: absolute; font-family: Caveat, cursive; color: var(--her); white-space: nowrap; line-height: 1.05; font-size: 42px;
+  text-shadow: 0 0 2px rgba(0,0,0,.95), 0 0 16px rgba(0,0,0,.88), 0 0 30px rgba(0,0,0,.6);
+  animation: write var(--write, 560ms) steps(var(--steps, 12), end) both; transition: opacity .65s; }
+.her-line.soft { font-size: 35px; opacity: .88; }
+.her-line.sharp { font-size: 50px; }
 .her-line.gone { opacity: 0; }
-.her-line .ch { opacity: 0; animation: chIn 90ms ease-out forwards; animation-delay: var(--d); }
-@keyframes chIn { from { opacity: 0; filter: blur(1.5px); } to { opacity: 1; filter: none; } }
-body.reduced .her-line .ch { animation: none; opacity: 1; }
-#tiles { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: none; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(1100px, 80vw); }
-#tiles .tile { padding: 10px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--cmd) 45%, transparent); background: rgba(14,12,20,.78); backdrop-filter: blur(8px);
-  font: 15px "IBM Plex Mono", monospace; color: var(--ink); cursor: pointer; transition: transform .12s, opacity .2s, background .2s; user-select: none; }
-#tiles .tile:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--cmd) 22%, rgba(14,12,20,.8)); }
-#tiles .tile.used { opacity: .25; pointer-events: none; }
-#reply { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%); width: min(980px, 58vw); font-size: 18px; line-height: 1.5; text-align: center; text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 18px rgba(0,0,0,.7); }
+@keyframes write { from { clip-path: inset(-30% 100% -30% -8%); } to { clip-path: inset(-30% -8% -30% -8%); } }
+
+/* subtle body/observation line & scene narration */
+#reply { position: absolute; left: 50%; top: 3.6vh; transform: translateX(-50%); width: min(940px, 60vw); font-size: 17.5px; line-height: 1.5; text-align: center;
+  text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 18px rgba(0,0,0,.75); pointer-events: none; z-index: 6; }
 #reply .act { font-style: italic; color: var(--dim); }
-/* the digest: what the scene that follows is told (P16c ruling 5), shown in the prototype (round 3, author) */
-#digest { position: absolute; left: 50%; transform: translateX(-50%); bottom: 30px; width: min(760px, 60vw); padding: 14px 18px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); display: none; }
-#digest .t { font: 10px "IBM Plex Mono", monospace; letter-spacing: .16em; color: var(--dim); margin-bottom: 8px; }
-#digest .b { font: 14.5px/1.5 Inter, sans-serif; color: var(--ink); }
+#feel { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); width: min(820px, 56vw); text-align: center; pointer-events: none; z-index: 6; }
+#feel div { font: italic 300 17px/1.45 Inter, sans-serif; color: #cfe0ff; text-shadow: 0 1px 3px #000, 0 0 16px rgba(0,0,0,.85); animation: feelFade 4.4s ease-out both; }
+#feel div.sharp { color: #ffe2b5; }
+@keyframes feelFade { 0% { opacity: 0; transform: translateY(5px); } 12% { opacity: .95; transform: none; } 74% { opacity: .84; } 100% { opacity: 0; } }
+
+/* contextual actions at bottom: quiet glass pills, never dominating the scene */
+#actions { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); display: none; flex-wrap: wrap; justify-content: center; gap: 10px;
+  width: min(1040px, 76vw); z-index: 8; cursor: pointer; }
+.actBtn { position: relative; padding: 10px 18px 10px 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,.16);
+  background: rgba(12, 12, 20, .62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: rgba(236,232,242,.86); font: 300 14.5px Inter, sans-serif; cursor: pointer; user-select: none;
+  transition: transform .15s ease, border-color .2s ease, background .2s ease, opacity .25s ease; }
+.actBtn:hover:not(:disabled) { transform: translateY(-2px); border-color: color-mix(in srgb, var(--cmd) 60%, transparent); background: rgba(22, 26, 42, .78); color: #fff; }
+.actBtn:disabled { opacity: .34; cursor: default; }
+.actBtn .k { display: inline-block; margin-right: 8px; padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,.16);
+  font: 11px "IBM Plex Mono", monospace; color: var(--dim); vertical-align: 1px; }
+.actBtn.askBtn { border-color: color-mix(in srgb, var(--her) 30%, transparent); color: color-mix(in srgb, var(--her) 25%, #ece8f2); }
+.actBtn.askBtn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--her) 65%, transparent); background: rgba(34, 20, 44, .75); }
+.actBtn.flash-ok { border-color: rgba(150, 232, 175, .75); background: rgba(24, 54, 36, .72); }
+.actBtn.flash-no { border-color: rgba(255, 130, 130, .75); background: rgba(68, 22, 26, .72); }
+
+#stopPill { position: absolute; right: 32px; bottom: 34px; padding: 8px 14px; border-radius: 18px; font: 11px "IBM Plex Mono", monospace; letter-spacing: .12em;
+  background: rgba(60, 10, 14, .52); border: 1px solid rgba(255, 120, 120, .32); color: #ffd6d6; display: none; cursor: pointer; z-index: 8; }
+#stopPill:hover { background: rgba(90, 16, 22, .68); }
+#gazeWord { position: absolute; left: 32px; bottom: 38px; font: 11px "IBM Plex Mono", monospace; letter-spacing: .1em; color: rgba(216,228,255,.45);
+  pointer-events: none; z-index: 7; display: none; text-transform: uppercase; }
+
+body.reduced .her-line { animation: none; }
+body.reduced .sense { transition: opacity .2s linear; }
+body.marking #stage { cursor: crosshair; }
+#markPrompt { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 45; display: none; padding: 8px 16px; border-radius: 16px;
+  background: rgba(10,10,14,.88); border: 1px solid var(--line); font: 13px "IBM Plex Mono", monospace; color: #d8e4ff; max-width: 72vw; }
+
 /* ---------- prototype only ---------- */
-#panel { position: fixed; top: 14px; left: 14px; width: 320px; max-height: 72vh; overflow: auto; padding: 14px 16px; border-radius: 14px; z-index: 50; background: rgba(10, 10, 14, .9); border: 1px solid var(--line); font: 12px "IBM Plex Mono", monospace; color: #cfcbe0; }
+.card { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: min(650px, 88vw); padding: 22px 26px; border-radius: 18px; z-index: 30; cursor: auto;
+  background: rgba(12, 11, 18, .93); border: 1px solid var(--line); backdrop-filter: blur(14px); display: none; max-height: 82vh; overflow: auto; }
+.card h3 { margin: 0 0 10px; font: 13px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .1em; color: var(--dim); }
+.card h4 { margin: 14px 0 6px; font: 12px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .1em; color: #8d88a6; font-weight: 400; }
+.card .facts { font: 12.5px "IBM Plex Mono", monospace; color: #cfcbe0; line-height: 1.65; white-space: pre-wrap; }
+.card .words { font-size: 15px; line-height: 1.55; }
+.btn { display: inline-block; margin-top: 12px; margin-right: 8px; padding: 9px 18px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); font: 14px Inter, sans-serif; cursor: pointer; }
+.btn:hover { background: rgba(255,255,255,.14); }
+#panel { position: fixed; top: 14px; right: 14px; width: 332px; max-height: calc(100vh - 28px); overflow: auto; padding: 14px 16px; border-radius: 14px; z-index: 50;
+  background: rgba(10, 10, 14, .88); border: 1px solid var(--line); font: 12px "IBM Plex Mono", monospace; color: #cfcbe0; cursor: auto; }
 #panel.hidden { display: none; }
 #panel h4 { margin: 12px 0 6px; font-weight: 400; color: #8d88a6; font-variant: small-caps; letter-spacing: .08em; }
 #panel h4:first-child { margin-top: 0; }
@@ -45,232 +118,1826 @@ body.reduced .her-line .ch { animation: none; opacity: 1; }
 #panel button.opt { padding: 4px 8px; border-radius: 10px; border: 1px solid #3a3650; background: #17151f; color: #cfcbe0; font: 12px "IBM Plex Mono", monospace; cursor: pointer; }
 #panel button.opt.on { background: #3b3360; border-color: #8a7fd0; color: #fff; }
 #panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
-#start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 60; background: rgba(0,0,0,.4); }
-#start .box { width: 620px; padding: 26px 30px; border-radius: 18px; background: rgba(12, 11, 18, .9); border: 1px solid var(--line); line-height: 1.6; font-size: 15px; }
-#start .box h2 { margin: 0 0 8px; font: 15px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .12em; color: #a9a3c7; }
-.btn { display: inline-block; margin-top: 12px; padding: 9px 18px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); font: 14px Inter, sans-serif; cursor: pointer; }
-
-#backdrop { background-image:url("%%ASSET:content/core/art/backdrops/quarters_2.webp%%"); }
-#her { left:50%; top:auto; bottom:0; transform:translateX(-50%); height:94%; max-width:100%; object-fit:contain; }
-#reply { pointer-events:none; }
-#reply p { margin:.3em 0; }
-#hand { display:grid; align-items:center; }
-.her-line { position:relative; margin:0; }
-#tiles { display:flex; }
-#digest { bottom:105px; }
-#digest:not([hidden]) { display:block; max-height:35vh; overflow:auto; }
-[hidden] { display:none !important; }
-#panel { width:220px; }
-#panelToggle { position:fixed; left:14px; top:14px; z-index:51; margin:0; }
-#start .box { max-width:calc(100% - 32px); }
-.tile:disabled { opacity:.4; }
-@media (max-width:850px) {
-  #reply { top:12vh; width:90vw; }
-  .her-line { left:50%; width:86vw; }
-  #tiles { width:94vw; bottom:18px; }
-  #digest { width:92vw; }
-}
-select { background:#17151f; color:var(--ink); border:1px solid #3a3650; border-radius:6px; padding:4px; font:13px "IBM Plex Mono",monospace; }
+#panel input[type=range] { flex: 1; }
+#panel select { background: #17151f; color: #cfcbe0; border: 1px solid #3a3650; font: 12px "IBM Plex Mono", monospace; max-width: 195px; }
+#panel .note { color: #77738c; line-height: 1.45; margin-top: 6px; }
+#stats { white-space: pre-wrap; color: #a9a4c4; line-height: 1.5; margin-top: 6px; }
+#start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 60; background: rgba(0,0,0,.42); cursor: auto; }
+#start .box { width: min(650px, 90vw); padding: 26px 30px; border-radius: 18px; background: rgba(12, 11, 18, .92); border: 1px solid var(--line); line-height: 1.62; font-size: 15px; }
+#start .box h2 { margin: 0 0 10px; font: 15px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .12em; color: #a9a3c7; }
+#start kbd { font: 12px "IBM Plex Mono", monospace; padding: 1px 6px; border: 1px solid #555; border-radius: 4px; }
 </style>
-</head><body>
-<main id="stage">
-  <div id="world"><div id="backdrop"></div><img class="her" id="her" src="%%SPRITE%%" alt="" draggable="false"></div>
+</head>
+<body>
+<div id="stage">
+  <div id="world">
+    <div id="backdrop"></div>
+    <img id="her" class="her" alt="" draggable="false"><img id="her2" class="her" alt="" draggable="false" style="opacity:0">
+  </div>
+  <canvas id="fx"></canvas>
   <div id="vig"></div>
-  <div id="reply" aria-live="polite"></div>
-  <div id="hand"><p id="reaction" class="her-line" aria-live="polite"></p></div>
-  <section id="digest" hidden><div class="t">THE DIGEST · FOR THE SCENE THAT FOLLOWS</div><div class="b"></div></section>
-  <div id="tiles"><div id="choices" style="display:contents"></div><button id="next" class="tile" hidden>Next silence</button></div>
-</main>
-<aside id="panel" class="hidden">
+  <div id="glanceWash"></div>
+  <div id="tension"></div>
+  <div id="senses"></div>
+  <div id="hand"></div>
+  <div id="reply"></div>
+  <div id="feel"></div>
+  <div id="gazeWord"></div>
+  <div id="actions"></div>
+  <div id="stopPill">LEAVE · ESC</div>
+  <div class="card" id="summary">
+    <h3>the digest · for her next reply</h3>
+    <div class="words" id="sumWords"></div>
+    <h4>only the commander knows</h4>
+    <div class="words" id="sumYou"></div>
+    <h4>prototype facts</h4>
+    <div class="facts" id="sumFacts"></div>
+    <span class="btn" id="again">again (B)</span>
+    <span class="btn" id="againNew">new woman (N)</span>
+  </div>
+</div>
+
+<div id="panel">
   <h4>reading her</h4>
-  <div class="row"><button class="opt" id="restart">begin (B)</button><button class="opt" id="hide">hide (H)</button></div>
-  <label>her style <select id="stylePanel"></select></label>
-  <h4>her look</h4>
-  <label>sprite <input type="file" id="file" accept="image/*" style="width:148px"></label>
+  <div class="row">
+    <button class="opt" id="beginBtn">begin (B)</button>
+    <button class="opt" id="newWomanBtn">new woman (N)</button>
+    <button class="opt" id="stopBtn">end (Esc)</button>
+  </div>
+  <label>activity <select id="actSel"></select></label>
+  <label>length <input type="range" id="len" min="60" max="210" step="15" value="120"><span id="lenV">120</span> s</label>
+  <label>frame <select id="frameSel"><option value="equal">equal (no dynamic)</option><option value="play">play</option><option value="role" selected>role</option><option value="rule">rule</option></select></label>
+  <h4>her style</h4>
+  <div class="row" id="styles"></div>
+  <div class="note" id="styleNote"></div>
+  <h4>her manner (−2 … +2)</h4>
+  <label>tempo <input type="range" id="mTempo" min="-2" max="2" value="0"><span id="mTempoV">0</span></label>
+  <label>intensity <input type="range" id="mInt" min="-2" max="2" value="0"><span id="mIntV">0</span></label>
+  <label>warmth <input type="range" id="mWarm" min="-2" max="2" value="0"><span id="mWarmV">0</span></label>
+  <label>order <input type="range" id="mOrd" min="-2" max="2" value="0"><span id="mOrdV">0</span></label>
+  <label>voice <input type="range" id="mVoice" min="-2" max="2" value="0"><span id="mVoiceV">0</span></label>
+  <h4>the commander</h4>
+  <label>insight <input type="range" id="ins" min="1" max="5" value="3"><span id="insV">3</span></label>
+  <label>composure (craft) <input type="range" id="comp" min="0" max="5" value="1"><span id="compV">1</span></label>
+  <label>memory (pair) <input type="range" id="mem" min="0" max="5" value="0"><span id="memV">0</span></label>
+  <h4>her look &amp; zones</h4>
+  <label>sprite <input type="file" id="file" accept="image/*" style="width:170px"></label>
+  <label>faces <input type="file" id="faceFiles" accept="image/*" multiple style="width:170px"></label>
+  <div class="note" id="faceNote">Her expression sprites, matched by label prefix (approval0001.png, annoyance-2.webp); never desire.</div>
+  <div class="row"><button class="opt" id="markZones">mark zones (face, hands)</button><button class="opt" id="clearZones">clear zones</button></div>
+  <div class="note" id="zoneNote">Mark her face and hands/work area as ellipses (wheel turns, Shift circle; optional second hand; Enter finishes). Without zones, defaults apply.</div>
+  <label>accent <input type="color" id="accent" value="#d9a7ff"></label>
+  <label>backdrop <select id="bg"></select></label>
+  <h4>view</h4>
+  <label><input type="checkbox" id="sound" checked> sound <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8"></label>
+  <label><input type="checkbox" id="showZones"> show zones</label>
+  <label><input type="checkbox" id="showDbg"> debug: show her tells &amp; window (prototype)</label>
   <label><input type="checkbox" id="reduced"> reduced motion</label>
-</aside>
-<button id="panelToggle" class="btn" aria-controls="panel">settings (H)</button>
+  <div id="stats"></div>
+  <div class="note"><b>Mouse</b> is your gaze: on her <b>hands</b> you catch early object cues; on her <b>face</b> you catch micro-expressions; <b>away</b> keeps eyes down when she looks up (unless her style wants your eyes on her). Keys <kbd>1</kbd>–<kbd>4</kbd> act, <kbd>A</kbd> asks her, staying still waits out a concentration pause or feint. <kbd>H</kbd> hides this panel.</div>
+</div>
+<div id="markPrompt"></div>
 <div id="start"><div class="box">
-  <h2>reading her · prototype · round 3</h2>
-  She falls silent at her desk. Watch her hands and where she looks. Act when you think you understand, ask her, or wait quietly.
-  <p><label>Her style <select id="styleStart"></select></label></p>
-  <div><button class="btn" id="go" autofocus>begin</button></div>
+  <h2>reading her · prototype · round 1</h2>
+  She is busy in silence. No meter, no hints — only her rhythm, her hands, her face, and the small habits that belong to <b>her</b>.<br><br>
+  <b>The mouse is your gaze:</b> rest it on her <b>hands</b> to catch early gestures, steal a glance at her <b>face</b> for micro-expressions, and know where your eyes belong when she looks up. Act with <kbd>1</kbd>–<kbd>4</kbd> (or click) when a real need opens — not too early, not too late — stay still when she is only thinking or baiting a reaction, or press <kbd>A</kbd> to ask.<br><br>
+  <kbd>Esc</kbd> leave · <kbd>H</kbd> panel · <kbd>N</kbd> try another woman's habits.
+  <div><span class="btn" id="go">begin</span> <span class="btn" id="goMark">mark her face &amp; hands first</span></div>
 </div></div>
+
 <script>
-// Round one. Each desk scene uses the same objects and available actions.
-const scenes = [
-  { cues:['She turns the empty cup by its rim.', 'Her eyes follow the cup towards the pot.', 'She leaves her pencil on the page and slides the cup across.'],
-    action:'cup', request:'A refill, please.', right:'She takes a sip and carries on reading.', wait:'After a while she fills the cup herself.', aim:'wanted her cup filled' },
-  { cues:['She lays her pencil across the unsigned page.', 'Her gaze goes to the folder under the cup.', 'She holds the page up beside it, comparing the two.'],
-    action:'folder', request:'Pass me the original.', right:'She opens the folder and checks the signature.', wait:'She reaches across for the original herself.', aim:'needed the original from the folder' },
-  { cues:['She turns the cup over on its saucer.', 'Her gaze lingers on one line of the report.', 'She draws a finger down the margin and starts the line again.'],
-    action:'wait', request:'Give me a moment with this.', right:'At last she marks the line. “There. Now we can talk.”', wait:'', aim:'wanted quiet to finish reading' }
-];
-// Preview fixtures. A port supplies the activity and its playable opportunities before the scene.
-const styles = {
-  neutral: { beat:1400, opening:'She puts her pencil down.', answer:'plain', yes:'Just so.', no:'Leave it, please.' },
-  affectionate: { beat:1850, opening:'She catches your eye and smiles before looking down.', answer:'plain', retry:true, yes:'Thank you. Stay a little?', no:'Here, let me show you again.' },
-  playful: { beat:950, opening:'She makes a show of reaching for the other end of the desk, then peeks up.', feint:true, answer:'hint', yes:'Caught me.', no:'Fell for the first one?' },
-  possessive: { beat:1700, opening:'She taps the place beside her and keeps her eyes on you.', answer:'attention', yes:'There. With me.', no:'Where was your attention?' },
-  obsessive: { beat:800, opening:'Her finger traces the same short path twice.', repeat:true, answer:'hint', yes:'Exactly where I put it.', no:'Look at the pattern. Again.' },
-  cold: { beat:1050, opening:'Her eyes lift once. Her hands stay still.', sparse:true, answer:'silent', yes:'Fine.', no:'Leave it.' },
-  cruel: { beat:1250, opening:'She nudges something into reach, watching what you do with your hands.', feint:true, answer:'silent', yes:'So you were watching.', no:'That was easy.' },
-  vindictive: { beat:1350, opening:'She turns the pencil end for end and watches for a familiar mistake.', answer:'memory', yes:'Remember that.', no:'I shall remember.' },
-  regal: { beat:2100, opening:'She rests an open palm on the desk and waits to be addressed.', answer:'permission', yes:'You may stay.', no:'Attend more closely.' },
-  clinical: { beat:1050, opening:'She aligns her pencil with the edge of the report.', answer:'evidence', yes:'Observation confirmed.', no:'That does not fit the evidence.' },
-  ritual: { beat:1500, opening:'Two taps on the desk. She lays the pencil down across its old mark.', repeat:true, answer:'sequence', yes:'In its place.', no:'Out of turn.' },
-  drill: { beat:700, opening:'Her knuckle strikes the desk once. Her eyes are already on the work.', answer:'recall', yes:'Correct. Carry on.', no:'Missed the signal.' }
+'use strict';
+
+/* ======================================================================== assets & helpers */
+const ASSETS = {
+  her: '%%SPRITE%%',
+  bgs: {
+    loc_quarters_commander: '%%ASSET:content/core/art/backdrops/loc_quarters_commander.webp%%',
+    quarters_2: '%%ASSET:content/core/art/backdrops/quarters_2.webp%%',
+    quarters_1: '%%ASSET:content/core/art/backdrops/quarters_1.webp%%',
+    quarters_dark: '%%ASSET:content/core/art/backdrops/quarters_dark.webp%%',
+    loc_workshop: '%%ASSET:content/core/art/backdrops/loc_workshop.webp%%',
+    quarters_3: '%%ASSET:content/core/art/backdrops/quarters_3.webp%%',
+    quarters_rich: '%%ASSET:content/core/art/backdrops/quarters_rich.webp%%',
+  },
 };
-const context = {
-  cup: { bait:'She brushes the cover of the folder.', hint:'Her thumb runs around the dry rim.', subject:'the cup' },
-  folder: { bait:'She turns the cup a fraction.', hint:'She checks the seal on the original.', subject:'the original' },
-  wait: { bait:'Her hand hovers over the pot.', hint:'Her lips move along the same line a second time.', subject:'the unfinished line' }
+const SAMPLE_URLS = {
+  pencil_write: '%%ASSET:docs/prototypes/assets/ha/pencil_write.ogg%%',
+  pencil_erase: '%%ASSET:docs/prototypes/assets/ha/pencil_erase.ogg%%',
+  page1: '%%ASSET:docs/prototypes/assets/ha/page1.ogg%%',
+  page2: '%%ASSET:docs/prototypes/assets/ha/page2.ogg%%',
+  page3: '%%ASSET:docs/prototypes/assets/ha/page3.ogg%%',
+  page4: '%%ASSET:docs/prototypes/assets/ha/page4.ogg%%',
+  mug1: '%%ASSET:docs/prototypes/assets/ha/mug1.ogg%%',
+  mug2: '%%ASSET:docs/prototypes/assets/ha/mug2.ogg%%',
+  glass1: '%%ASSET:docs/prototypes/assets/ha/glass1.ogg%%',
+  glass2: '%%ASSET:docs/prototypes/assets/ha/glass2.ogg%%',
+  pour: '%%ASSET:docs/prototypes/assets/ha/pour.ogg%%',
+  cloth1: '%%ASSET:docs/prototypes/assets/ha/cloth1.ogg%%',
+  cloth2: '%%ASSET:docs/prototypes/assets/ha/cloth2.ogg%%',
+  cloth3: '%%ASSET:docs/prototypes/assets/ha/cloth3.ogg%%',
+  cloth4: '%%ASSET:docs/prototypes/assets/ha/cloth4.ogg%%',
+  creak1: '%%ASSET:docs/prototypes/assets/ha/creak1.ogg%%',
+  creak2: '%%ASSET:docs/prototypes/assets/ha/creak2.ogg%%',
+  creak3: '%%ASSET:docs/prototypes/assets/ha/creak3.ogg%%',
+  metal_click: '%%ASSET:docs/prototypes/assets/ha/metal_click.ogg%%',
+  metal_latch: '%%ASSET:docs/prototypes/assets/ha/metal_latch.ogg%%',
+  metal_light: '%%ASSET:docs/prototypes/assets/ha/metal_light.ogg%%',
+  wood1: '%%ASSET:docs/prototypes/assets/ha/wood1.ogg%%',
+  wood2: '%%ASSET:docs/prototypes/assets/ha/wood2.ogg%%',
+  belt: '%%ASSET:docs/prototypes/assets/ha/belt.ogg%%',
+  pda_msg: '%%ASSET:docs/prototypes/assets/ha/pda_msg.ogg%%',
+  step_w0: '%%ASSET:docs/prototypes/assets/ha/step_w0.ogg%%',
+  step_w1: '%%ASSET:docs/prototypes/assets/ha/step_w1.ogg%%',
+  door_close1: '%%ASSET:docs/prototypes/assets/ha/door_close1.ogg%%',
+  soft1: '%%ASSET:docs/prototypes/assets/ha/soft1.ogg%%',
+  soft2: '%%ASSET:docs/prototypes/assets/ha/soft2.ogg%%',
+  click: '%%ASSET:docs/prototypes/assets/ha/click.ogg%%',
+  breath: '%%ASSET:docs/prototypes/assets/breath-in-out.mp3%%',
 };
-function signals(scene, style) {
-  const [first, gaze, last] = scene.cues;
-  const cues = [style.opening];
-  if (style.feint) cues.push(context[scene.action].bait);
-  cues.push(first);
-  if (style.repeat) cues.push(first);
-  if (!style.sparse) cues.push(gaze);
-  cues.push(style.sparse ? context[scene.action].hint : last);
-  return cues;
-}
-function answerToQuestion() {
-  const detail = context[scene.action];
-  switch (style.answer) {
-    case 'hint': return detail.hint;
-    case 'silent': return 'She hears the question and says nothing.';
-    case 'attention': return 'She draws your eye back to ' + detail.subject + '.';
-    case 'evidence': return 'She indicates ' + detail.subject + ' with the pencil.';
-    case 'sequence': return 'She repeats the last movement in precisely the same order.';
-    case 'recall': return '“Report what you saw.”';
-    case 'permission': return '“You may ask. ' + scene.request + '”';
-    case 'memory': return previousMiss ? '“After last time? Look again.”' : '“Once only. ' + scene.request + '”';
-    default: return '“' + scene.request + '”';
-  }
-}
-const labels = {cup:'Fill the cup', folder:'Pass the folder', ask:'Ask her', wait:'Wait quietly'};
-const $ = id => document.getElementById(id);
-let order = [], index = 0, scene, asked, finished, timer, cue;
-let record = [], cues = [], style = styles.neutral, previousMiss = false, retried = false;
-function narrate(text) {
-  const line = document.createElement('p');
-  line.className = 'act';
-  line.textContent = text;
-  $('reply').append(line);
-  while ($('reply').children.length > 3) $('reply').firstChild.remove();
-}
-function reveal() {
-  narrate(cues[cue++]);
-  if (cue < cues.length) timer = setTimeout(reveal, style.beat);
-}
-function begin() {
-  clearTimeout(timer);
-  if (!order.length || index === order.length) {
-    order = [...scenes];
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [order[i],order[j]] = [order[j],order[i]];
-    }
-    index = 0;
-    record = []; previousMiss = false;
-  }
-  scene = order[index++]; asked = finished = false; cue = 0; retried = false; cues = signals(scene, style);
-  $('choices').replaceChildren(); $('reply').replaceChildren();
-  $('reaction').textContent = ''; $('digest').hidden = $('next').hidden = true;
-  for (const [key,label] of Object.entries(labels)) {
-    const button = document.createElement('button');
-    button.className = 'tile'; button.textContent = label; button.onclick = () => choose(key, button);
-    $('choices').append(button);
-  }
-  reveal();
-}
-function choose(key, button) {
-  if (finished) return;
-  if (key === 'ask') {
-    asked = true; button.disabled = true;
-    const answer = answerToQuestion();
-    if (answer.startsWith('“')) speak(answer.slice(1,-1));
-    else narrate(answer);
-    if (style.answer === 'sequence') narrate(cues[cue - 1]);
-    return;
-  }
-  clearTimeout(timer);
-  const right = key === scene.action;
-  if (!right && style.retry && !retried) {
-    retried = true;
-    button.disabled = true;
-    speak(style.no);
-    narrate(context[scene.action].hint);
-    return;
-  }
-  finished = true;
-  previousMiss = !right;
-  const outcome = right ? scene.right : key === 'wait' ? scene.wait :
-    key === 'cup' ? 'She covers the cup with her palm. “Leave that.”' : 'She pushes the folder back. “Leave it there.”';
-  const [action] = outcome.split('“');
-  const narration = document.createElement('p');
-  narration.className = 'act';
-  narration.textContent = action.trim();
-  $('reply').append(narration);
-  speak(right ? style.yes : style.no);
-  record.push('She ' + scene.aim + '. ' + (asked ? 'The commander asked first, then ' :
-    'Without asking, the commander ') + ({cup:'reached for the pot.',folder:'offered the folder.',wait:'waited.'})[key]
-    + (retried ? ' She gave a second chance.' : '')
-    + (right ? ' It was what she wanted.' : ' She had to correct the misunderstanding.'));
-  $('choices').replaceChildren();
-  $('digest').hidden = index < order.length;
-  if (!$('digest').hidden) $('digest').querySelector('.b').textContent = record.join(' ');
-  $('next').textContent = index === order.length ? 'Play again' : 'Next silence';
-  $('next').hidden = false; $('next').focus();
-}
-$('next').onclick = begin;
-function speak(words) {
-  $('reaction').replaceChildren();
-  for (const [i,ch] of Array.from(words).entries()) {
-    const span = document.createElement('span');
-    span.className = 'ch';
-    span.style.setProperty('--d', (i * 22) + 'ms');
-    span.textContent = ch;
-    $('reaction').append(span);
-  }
-}
-function startGame() {
-  $('start').hidden = true;
-  order = [];
-  begin();
-  $('choices').firstChild.focus();
-}
-function togglePanel() {
-  const hidden = $('panel').classList.toggle('hidden');
-  $('panelToggle').hidden = !hidden;
-  (hidden ? $('panelToggle') : $('hide')).focus();
-}
-for (const id of ['styleStart','stylePanel']) {
-  const select = $(id);
-  for (const name of Object.keys(styles)) select.add(new Option(name, name));
-  select.onchange = () => {
-    const name = select.value;
-    $('styleStart').value = $('stylePanel').value = name;
-    style = styles[name];
-    if ($('start').hidden) startGame();
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+function fnv1a(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+const fmix = (h) => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
+const hash01 = (k) => fmix(fnv1a(k)) / 4294967296;
+const hpick = (list, k) => list[Math.floor(hash01(k) * list.length)];
+const hrand = (a, b, k) => a + hash01(k) * (b - a);
+const pick = (a) => a[Math.floor(Math.random() * a.length)]; // sound variety and line drift only
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* ======================================================================== personal tells (P15 §15.3 `expectations.tells`)
+   Every woman carries three personal habits (hashed from her womanId in the prototype, read from her profile in the extension):
+   - busy: what she does while deep in thought (DO NOT INTERRUPT)
+   - need: her earliest subtle tic when she expects the commander to anticipate something
+   - warn: what shows her patience running out (late window or growing annoyance)
+   None of these are labelled with a hint in play; the player reads *her* by watching what follows them. */
+const TELL_POOLS = {
+  busy: [
+    { id: 'chin', zone: 'face', cue: 'She rests her chin on her knuckles and stares straight through the work.', recall: 'Chin on knuckles — she is working something out. Leave her be.', snd: 'soft1' },
+    { id: 'bridge', zone: 'face', cue: 'Two fingers press the bridge of her nose. Her breathing slows.', recall: 'Two fingers at the bridge of her nose — thinking, not asking.', snd: 'cloth1' },
+    { id: 'tap2', zone: 'hands', cue: 'Her fingers tap twice against the edge, then fall still.', recall: 'Two slow taps — her thinking habit, not a summons.', snd: 'wood1' },
+    { id: 'hum', zone: 'face', cue: 'A low, absent hum catches in her throat while her eyes trace a detail.', recall: 'That quiet hum means she is deep in her own head.', snd: 'soft2' },
+    { id: 'lip', zone: 'face', cue: 'The corner of her mouth pulls inward as she weighs something silently.', recall: 'Her mouth tightens like that when she wants quiet, not hands.', snd: 'cloth2' },
+  ],
+  need: [
+    { id: 'exhale', zone: 'face', cue: 'A single quiet exhale through her nose; her posture barely shifts.', recall: 'That quiet exhale — she expects movement without a word.', snd: 'breath' },
+    { id: 'tilt', zone: 'face', cue: 'Her head tilts a fraction to one side, eyes still on what she is doing.', recall: 'That slight tilt of her head means she is waiting on you.', snd: 'cloth3' },
+    { id: 'hover', zone: 'hands', cue: 'Her hand pauses half an inch above the surface and stays there.', recall: 'Her hand hovering like that — she is leaving room for you to act.', snd: 'soft1' },
+    { id: 'tongue', zone: 'face', cue: 'One soft click of her tongue against her teeth, barely audible.', recall: 'That soft click of her tongue — she wants something handled.', snd: 'click' },
+    { id: 'shoulders', zone: 'hands', cue: 'She settles back an inch, her shoulders dropping as her rhythm breaks.', recall: 'Settling back like that is her quiet cue that it is your turn.', snd: 'creak1' },
+  ],
+  warn: [
+    { id: 'jaw', zone: 'face', cue: 'Her jaw sets; a muscle works once under her cheek.', recall: 'Her jaw setting — her patience is nearly gone.', snd: 'soft2' },
+    { id: 'flat', zone: 'hands', cue: 'Her fingers flatten against the surface, completely still.', recall: 'Fingers flat and still — she will not wait much longer.', snd: 'wood2' },
+    { id: 'still', zone: 'face', cue: 'She stops moving altogether. The silence turns heavy.', recall: 'That dead stillness means the window is almost shut.', snd: 'creak2' },
+    { id: 'smile', zone: 'face', cue: 'A dry half-smile touches her mouth without reaching her eyes.', recall: 'That dry half-smile is never patience.', snd: 'cloth4' },
+    { id: 'heavy', zone: 'hands', cue: 'She sets what she is holding down a shade harder than before.', recall: 'Setting it down hard — last moment before she stops waiting.', snd: 'wood2' },
+  ],
+};
+function tellsOf(womanId) {
+  return {
+    busy: hpick(TELL_POOLS.busy, `tb|${womanId}`),
+    need: hpick(TELL_POOLS.need, `tn|${womanId}`),
+    warn: hpick(TELL_POOLS.warn, `tw|${womanId}`),
   };
 }
-$('go').onclick = $('restart').onclick = startGame;
-$('panelToggle').onclick = $('hide').onclick = togglePanel;
-$('file').onchange = () => {
-  const file = $('file').files[0];
-  if (!file) return;
-  if ($('her').src.startsWith('blob:')) URL.revokeObjectURL($('her').src);
-  $('her').src = URL.createObjectURL(file);
+
+/* ======================================================================== activities (prototype stand-ins for pre-generated LLM activities)
+   Extension port schema (P16c): one structured call before the first beat produces this object from her card voice, style, profile tells,
+   current activity, room objects, frame and permitted content. Every opportunity is solvable from observable distinctions; the engine owns
+   timing, gaze visibility, resolution, fallback and digest. */
+const ACTIVITIES = {
+  reports: {
+    id: 'reports',
+    title: 'Desk · requisition reports',
+    backdrop: 'loc_quarters_commander',
+    opening: 'She sits at her desk with a stack of requisition sheets, a mug at her elbow, and a folder beneath the lamp. No word is spoken.',
+    ambient: [
+      { snd: 'pencil_write', cue: 'The pencil scratches steadily down a column.', zone: 'hands' },
+      { snd: 'page', cue: 'A sheet turns with a dry whisper.', zone: 'hands' },
+      { snd: 'pencil_erase', cue: 'The eraser works briefly at a figure, then brushes the dust clear.', zone: 'hands' },
+      { snd: 'creak', cue: 'The chair creaks faintly as she shifts her weight.', zone: 'room' },
+      { snd: 'mug', cue: 'She takes a slow sip without lifting her eyes from the page.', zone: 'hands' },
+    ],
+    actions: [
+      { key: 'mug', label: 'Refill her mug', sound: 'pour', verb: 'refilled her mug' },
+      { key: 'folder', label: 'Pass the folder', sound: 'page', verb: 'passed the folder' },
+      { key: 'sheets', label: 'Take finished sheets', sound: 'page', verb: 'gathered the finished sheets' },
+      { key: 'lamp', label: 'Adjust the lamp', sound: 'click', verb: 'angled the lamp' },
+    ],
+    needs: [
+      {
+        action: 'mug', aim: 'wanted her mug refilled', askLine: 'The mug.',
+        early: { zone: 'hands', cue: 'Her fingers trace the rim of the mug without lifting it.' },
+        clear: { zone: 'hands', snd: 'mug', cue: 'She tilts the mug once — it sets down with a hollow clink.' },
+        face: { label: 'boredom', cue: 'Her eyes flick once toward the carafe, then back to the page.' },
+        late: { zone: 'hands', snd: 'mug', cue: 'She nudges the empty mug an inch further toward the desk edge.' },
+        ok: 'Hot liquid fills the mug cleanly. She lifts it without breaking her line.',
+        lateOk: 'The mug fills; she waits a beat before picking it up.',
+        miss: 'After a dry pause, she rises and pours her own mug without looking back.',
+      },
+      {
+        action: 'folder', aim: 'needed the signed folder', askLine: 'The original folder.',
+        early: { zone: 'hands', cue: 'She lays her pencil squarely across an unsigned line.' },
+        clear: { zone: 'hands', snd: 'page', cue: 'She lifts the top sheet, comparing it against nothing, her eye drifting to the folder.' },
+        face: { label: 'curiosity', cue: 'Her brow knits faintly; her glance settles on the folder corner.' },
+        late: { zone: 'hands', snd: 'wood1', cue: 'Her fingertips rest on the empty space beside the page where the folder belongs.' },
+        ok: 'The folder slides neatly beside her elbow. She opens it and checks the seal.',
+        lateOk: 'She takes the folder with a tight motion and checks the signature.',
+        miss: 'She leans across the desk herself, drags the folder over, and says nothing.',
+      },
+      {
+        action: 'sheets', aim: 'wanted the finished stack cleared', askLine: 'Clear the finished stack.',
+        early: { zone: 'hands', cue: 'She squares the edges of the completed sheets with two neat taps.' },
+        clear: { zone: 'hands', snd: 'page', cue: 'She slides the finished stack to the far corner of her desk, out of her way.' },
+        face: { label: 'neutral', cue: 'She glances at the cluttered edge of the desk, then back to a fresh form.' },
+        late: { zone: 'hands', snd: 'page', cue: 'She pushes the finished pile aside with the back of her knuckles.' },
+        ok: 'The finished sheets are lifted cleanly and stacked before she reaches for the next page.',
+        lateOk: 'The sheets are cleared; her pen starts again a moment later.',
+        miss: 'She shoves the finished stack off onto the side stool herself.',
+      },
+      {
+        action: 'lamp', aim: 'wanted the lamp angled closer', askLine: 'The light.',
+        early: { zone: 'face', cue: 'She narrows her eyes slightly at the small print near the margin.' },
+        clear: { zone: 'hands', snd: 'creak', cue: 'She tilts the page toward the lamp, catching a faint shadow across the ink.' },
+        face: { label: 'annoyance', cue: 'Her brow draws together as she leans closer to the dim corner of the page.' },
+        late: { zone: 'hands', snd: 'page', cue: 'She shifts the whole sheet sideways to chase the edge of the light.' },
+        ok: 'The lamp head swings smoothly, pooling warm light across the page. Her shoulders ease.',
+        lateOk: 'Light falls over the page; she blinks once and resumes reading.',
+        miss: 'She reaches up, jerks the lamp neck down herself, and returns to the ink.',
+      },
+    ],
+    quiets: [
+      {
+        early: { zone: 'hands', cue: 'The pencil stops mid-line. Her hand rests near the mug without touching it.' },
+        mid: { zone: 'face', label: 'neutral', cue: 'Her gaze lingers on one margin figure; her lips move silently over a count.' },
+        end: 'At last she makes a small mark in the margin and turns the page.',
+        interrupt: 'Her pen freezes. She covers the page with her palm.',
+      },
+      {
+        early: { zone: 'hands', snd: 'page', cue: 'She lays a sheet over the folder and sits back without reaching for anything.' },
+        mid: { zone: 'face', label: 'curiosity', cue: 'Her eyes trace the ceiling beam for a few quiet seconds while she thinks.' },
+        end: 'She leans forward again and scratches three quick lines across the bottom.',
+        interrupt: 'Her gaze snaps back to the desk, sharp at the broken train of thought.',
+      },
+    ],
+    feints: [
+      {
+        baitAction: 'folder', realAction: 'mug',
+        baitCue: { zone: 'hands', snd: 'page', cue: 'She brushes the cover of the folder lightly with her fingertips, watching from the corner of her eye.' },
+        baitFace: { label: 'amusement', cue: 'A faint glint catches her eye as she waits to see if you jump.' },
+        realCue: { zone: 'hands', snd: 'mug', cue: 'Then her hand leaves the folder and taps the dry bottom of her mug once.' },
+      },
+      {
+        baitAction: 'mug', realAction: 'sheets',
+        baitCue: { zone: 'hands', snd: 'mug', cue: 'Her hand drifts past the mug as if to lift it — then stops.' },
+        baitFace: { label: 'amusement', cue: 'Her eyes slide toward you for half a second, measuring.' },
+        realCue: { zone: 'hands', snd: 'page', cue: 'Instead she squares the finished sheets and nudges the pile toward the edge.' },
+      },
+    ],
+  },
+
+  unwind: {
+    id: 'unwind',
+    title: 'Quarters · after a run',
+    backdrop: 'quarters_1',
+    opening: 'She drops into her chair after a long run, kit unbuckled beside her, dusty boots still laced. The room is dim and quiet.',
+    ambient: [
+      { snd: 'cloth', cue: 'Her jacket shifts against the chair back with a tired rustle.', zone: 'room' },
+      { snd: 'breath', cue: 'A long, slow exhale leaves her in the dim light.', zone: 'face' },
+      { snd: 'creak', cue: 'The chair frame groans softly as she stretches one leg.', zone: 'room' },
+      { snd: 'soft', cue: 'She rolls one shoulder back, working out the stiffness.', zone: 'hands' },
+    ],
+    actions: [
+      { key: 'water', label: 'Pour water', sound: 'pour', verb: 'poured her water' },
+      { key: 'boots', label: 'Take her boots', sound: 'cloth', verb: 'unlaced and took her boots' },
+      { key: 'towel', label: 'Bring damp towel', sound: 'cloth', verb: 'brought a damp towel' },
+      { key: 'kit', label: 'Clear her kit', sound: 'belt', verb: 'stowed her kit' },
+    ],
+    needs: [
+      {
+        action: 'water', aim: 'wanted water poured', askLine: 'Water.',
+        early: { zone: 'face', cue: 'She swallows dryly; her eyes drift toward the pitcher on the shelf.' },
+        clear: { zone: 'hands', snd: 'glass', cue: 'Her hand curls around the empty glass and turns it once.' },
+        face: { label: 'neutral', cue: 'Her throat works; she watches the glass without reaching for the pitcher.' },
+        late: { zone: 'hands', snd: 'glass', cue: 'The glass taps lightly against the table, still dry.' },
+        ok: 'Cool water fills the glass. She drinks half of it in one steady breath.',
+        lateOk: 'She takes the glass without a word and drinks.',
+        miss: 'With a quiet grunt she leans over, pours her own water, and sets the pitcher down hard.',
+      },
+      {
+        action: 'boots', aim: 'wanted her boots off', askLine: 'My boots.',
+        early: { zone: 'hands', cue: 'One boot heel hooks against the other, loosening nothing.' },
+        clear: { zone: 'hands', snd: 'cloth', cue: 'She extends one dusty boot forward an inch and lets her ankle hang loose.' },
+        face: { label: 'relief', cue: 'Her eyelids droop slightly as she shifts her feet forward.' },
+        late: { zone: 'hands', snd: 'step', cue: 'Her boot heel drops to the floor with a dull, pointed thud.' },
+        ok: 'The laces give smoothly and both boots come off without jarring her sore ankles.',
+        lateOk: 'The boots come off; she flexes her toes in silence.',
+        miss: 'She bends forward with a short hiss and wrenches her own laces loose.',
+      },
+      {
+        action: 'towel', aim: 'wanted a damp towel for the sweat', askLine: 'A towel.',
+        early: { zone: 'face', cue: 'She draws the back of her wrist across her collar, where sweat still shines.' },
+        clear: { zone: 'hands', snd: 'cloth', cue: 'She unfastens her top collar and fans the fabric away from her neck.' },
+        face: { label: 'annoyance', cue: 'She winces faintly as dust and salt cling along her hairline.' },
+        late: { zone: 'face', snd: 'cloth', cue: 'She wipes her forehead against her own sleeve.' },
+        ok: 'A cool damp towel meets her hand. She presses it to her neck with a quiet sigh.',
+        lateOk: 'She takes the towel and wipes her neck slowly.',
+        miss: 'She pushes herself up to the basin and splashes her own face.',
+      },
+      {
+        action: 'kit', aim: 'wanted her heavy kit cleared', askLine: 'Get the kit off the bunk.',
+        early: { zone: 'hands', cue: 'Her elbow bumps the unbuckled rig resting beside her hip.' },
+        clear: { zone: 'hands', snd: 'belt', cue: 'She nudges the heavy webbing strap off her knee; the buckles clink.' },
+        face: { label: 'boredom', cue: 'Her eyes rest briefly on the heap of gear crowding the bunk.' },
+        late: { zone: 'hands', snd: 'metal_latch', cue: 'She shoves the rig a few inches further toward the floor.' },
+        ok: 'The rig and webbing are lifted cleanly onto the rack, leaving her room to stretch out.',
+        lateOk: 'The kit is moved onto the rack; she leans back at last.',
+        miss: 'She lets the heavy rig slide straight onto the floor with a dull clatter.',
+      },
+    ],
+    quiets: [
+      {
+        early: { zone: 'face', cue: 'She closes her eyes and lets her head rest against the chair back.' },
+        mid: { zone: 'face', label: 'relief', cue: 'Her breathing evens out — she is only letting the adrenaline bleed off.' },
+        end: 'After a quiet minute her eyes open again, steadier.',
+        interrupt: 'Her eyes open at once, sharp and annoyed at the disturbance.',
+      },
+      {
+        early: { zone: 'hands', snd: 'cloth', cue: 'Her fingers rest loosely over her belt buckle, unmoving.' },
+        mid: { zone: 'face', label: 'neutral', cue: 'She stares at the wall, replaying something from the run.' },
+        end: 'She gives a small nod to herself and shifts in her seat.',
+        interrupt: 'She pulls her hand back, the quiet broken.',
+      },
+    ],
+    feints: [
+      {
+        baitAction: 'boots', realAction: 'water',
+        baitCue: { zone: 'hands', snd: 'step', cue: 'She crosses one boot over the other ankle, watching your hands.' },
+        baitFace: { label: 'amusement', cue: 'Her mouth twitches as she waits to see whether you drop to her feet at once.' },
+        realCue: { zone: 'hands', snd: 'glass', cue: 'Then her foot lowers and her fingers tap the empty glass on the table.' },
+      },
+      {
+        baitAction: 'kit', realAction: 'towel',
+        baitCue: { zone: 'hands', snd: 'belt', cue: 'She lifts one strap of her rig, glances up, and lets it settle back.' },
+        baitFace: { label: 'amusement', cue: 'A brief, testing look crosses her face.' },
+        realCue: { zone: 'face', snd: 'cloth', cue: 'Her fingers brush the damp collar at her neck instead.' },
+      },
+    ],
+  },
+
+  gear: {
+    id: 'gear',
+    title: 'Workshop · gear maintenance',
+    backdrop: 'loc_workshop',
+    opening: 'Parts of her sidearm and harness lie laid out on a cloth across the bench. Oil, driver, rag, and an overhead work lamp.',
+    ambient: [
+      { snd: 'metal_click', cue: 'A catch clicks open with crisp precision.', zone: 'hands' },
+      { snd: 'cloth', cue: 'She draws a dry cloth along the rail, checking the edge.', zone: 'hands' },
+      { snd: 'metal_light', cue: 'A small pin lands softly on the tray.', zone: 'hands' },
+      { snd: 'wood', cue: 'Her forearm shifts against the timber bench.', zone: 'room' },
+    ],
+    actions: [
+      { key: 'rag', label: 'Hand oil rag', sound: 'cloth', verb: 'handed her the oil rag' },
+      { key: 'tool', label: 'Pass the driver', sound: 'metal_light', verb: 'passed the driver' },
+      { key: 'light', label: 'Steady the lamp', sound: 'click', verb: 'steadied the work lamp' },
+      { key: 'part', label: 'Take cleaned piece', sound: 'metal_click', verb: 'set the cleaned piece aside' },
+    ],
+    needs: [
+      {
+        action: 'rag', aim: 'wanted the oil rag', askLine: 'Oil rag.',
+        early: { zone: 'hands', cue: 'She rubs thumb and forefinger together — dark grease clings to the tips.' },
+        clear: { zone: 'hands', snd: 'metal_click', cue: 'She holds the stripped slide up to the light, leaving the oil bottle uncapped.' },
+        face: { label: 'neutral', cue: 'Her eyes glance toward the oiled cloth just out of her reach.' },
+        late: { zone: 'hands', snd: 'wood1', cue: 'She holds her open palm out an inch from the bench without looking up.' },
+        ok: 'The folded oil rag meets her fingers cleanly. She wipes the slide in one smooth pass.',
+        lateOk: 'She takes the rag and works the oil over the rail.',
+        miss: 'She stretches across the parts tray herself, knocking a pin askew as she grabs the rag.',
+      },
+      {
+        action: 'tool', aim: 'needed the hex driver', askLine: 'The driver.',
+        early: { zone: 'hands', cue: 'Her thumbnail tests a recessed screw head and slips off.' },
+        clear: { zone: 'hands', snd: 'metal_latch', cue: 'She holds the housing steady with one hand, her other fingers hovering empty.' },
+        face: { label: 'curiosity', cue: 'Her eyes flick briefly toward the tool roll at the corner of the bench.' },
+        late: { zone: 'hands', snd: 'metal_light', cue: 'She taps the housing once against the mat, waiting.' },
+        ok: 'The driver settles handle-first into her hand. The screw turns free on the first twist.',
+        lateOk: 'She takes the driver and backs the screw out without a word.',
+        miss: 'She sets the whole housing down, reaches for the driver herself, and starts over.',
+      },
+      {
+        action: 'light', aim: 'needed the work lamp held steady', askLine: 'Hold the light here.',
+        early: { zone: 'face', cue: 'She tilts her head sideways to peer deep into the receiver.' },
+        clear: { zone: 'hands', snd: 'creak', cue: 'The swing-arm lamp drifts back a few inches, throwing shadow over the spring.' },
+        face: { label: 'annoyance', cue: 'Her brow tightens as she squints into the shadowed housing.' },
+        late: { zone: 'hands', snd: 'metal_click', cue: 'She pauses with the pin half-seated, unable to see the groove.' },
+        ok: 'The lamp stays pinned dead over the housing. The spring clicks cleanly into place.',
+        lateOk: 'Light settles over the pin; she seats it on the second try.',
+        miss: 'She clamps the housing between her wrists and yanks the lamp arm down herself.',
+      },
+      {
+        action: 'part', aim: 'wanted the finished piece moved to the dry cloth', askLine: 'Move the cleaned piece.',
+        early: { zone: 'hands', cue: 'She inspects the finished barrel from both ends and gives a tiny nod.' },
+        clear: { zone: 'hands', snd: 'metal_light', cue: 'She sets the oiled piece at the very edge of the oily mat, clear of the dirty parts.' },
+        face: { label: 'approval', cue: 'Her hands already move to the next dirty component.' },
+        late: { zone: 'hands', snd: 'metal_click', cue: 'She nudges the cleaned piece aside with her knuckle to make bench space.' },
+        ok: 'The cleaned piece moves smoothly onto the dry cloth before grime can touch it.',
+        lateOk: 'The piece is moved clear; she continues on the next assembly.',
+        miss: 'She pauses her work to shift the cleaned piece over herself.',
+      },
+    ],
+    quiets: [
+      {
+        early: { zone: 'hands', snd: 'metal_click', cue: 'She holds a tiny spring poised over the slot, breath held.' },
+        mid: { zone: 'face', label: 'neutral', cue: 'Her eyes stay locked on the alignment — any movement near the bench would jar it.' },
+        end: 'A crisp click: the spring seats cleanly.',
+        interrupt: 'The spring slips sideways across the cloth with a sharp ping.',
+      },
+      {
+        early: { zone: 'hands', cue: 'She lays both hands beside the open housing, checking the order of parts.' },
+        mid: { zone: 'face', label: 'curiosity', cue: 'Her eyes move slowly left to right along the tray, counting.' },
+        end: 'Satisfied, she reaches for the next piece.',
+        interrupt: 'Her count breaks; she looks up coolly.',
+      },
+    ],
+    feints: [
+      {
+        baitAction: 'tool', realAction: 'rag',
+        baitCue: { zone: 'hands', snd: 'metal_light', cue: 'Her fingertips brush the tool roll, then stop while her eyes lift slightly.' },
+        baitFace: { label: 'amusement', cue: 'She watches to see if you reach before you look.' },
+        realCue: { zone: 'hands', snd: 'cloth', cue: 'She wipes two oily fingers together and holds her palm clear.' },
+      },
+    ],
+  },
+
+  ready: {
+    id: 'ready',
+    title: 'Quarters · before leaving',
+    backdrop: 'quarters_3',
+    opening: 'Minutes before duty. Her jacket hangs on the hook, her PDA lies face-down on the desk, her belt buckle rests open. She moves with quiet purpose.',
+    ambient: [
+      { snd: 'cloth', cue: 'Fabric settles cleanly over her shoulders.', zone: 'hands' },
+      { snd: 'step', cue: 'Two measured steps across the floorboards.', zone: 'room' },
+      { snd: 'pda_msg', cue: 'Her PDA chimes once on the table, unanswered.', zone: 'room' },
+      { snd: 'belt', cue: 'Leather pulls snug through a keeper.', zone: 'hands' },
+    ],
+    actions: [
+      { key: 'coat', label: 'Hand her jacket', sound: 'cloth', verb: 'held out her jacket' },
+      { key: 'pda', label: 'Bring her PDA', sound: 'click', verb: 'brought her PDA' },
+      { key: 'belt', label: 'Pass her belt', sound: 'belt', verb: 'handed her belt' },
+      { key: 'door', label: 'Hold the door', sound: 'door_close1', verb: 'opened the door and stood aside' },
+    ],
+    needs: [
+      {
+        action: 'coat', aim: 'wanted her jacket held ready', askLine: 'My jacket.',
+        early: { zone: 'hands', cue: 'She smooths her sleeves down once and glances toward the wall hook.' },
+        clear: { zone: 'hands', snd: 'cloth', cue: 'She turns halfway from the mirror, shoulders squared, arms slightly back.' },
+        face: { label: 'neutral', cue: 'Her eyes catch the jacket on the hook in the reflection.' },
+        late: { zone: 'hands', snd: 'step', cue: 'She pauses a pace short of the hook, waiting.' },
+        ok: 'The jacket lifts smoothly over her shoulders. She slips her arms in without turning.',
+        lateOk: 'She slides her arms into the jacket and settles the collar.',
+        miss: 'She steps to the hook herself and swings the jacket on with a brisk snap.',
+      },
+      {
+        action: 'pda', aim: 'wanted her PDA', askLine: 'My PDA.',
+        early: { zone: 'face', cue: 'At the faint chime, her eyes flick once toward the table.' },
+        clear: { zone: 'hands', snd: 'pda_msg', cue: 'She pats her empty hip pocket once and leaves her hand open at her side.' },
+        face: { label: 'curiosity', cue: 'Her brow lifts slightly as a second quiet tone sounds from the desk.' },
+        late: { zone: 'hands', snd: 'wood1', cue: 'She turns her head toward the face-down PDA on the desk.' },
+        ok: 'The PDA meets her palm screen-up. She glances at the roster and pockets it.',
+        lateOk: 'She takes the PDA and checks the dispatch in silence.',
+        miss: 'She crosses back to the desk, scoops up the PDA herself, and checks the time.',
+      },
+      {
+        action: 'belt', aim: 'wanted her belt passed over', askLine: 'The belt.',
+        early: { zone: 'hands', cue: 'Her thumbs catch briefly at her empty belt loops.' },
+        clear: { zone: 'hands', snd: 'belt', cue: 'She adjusts the hem of her tunic flat and looks toward the chair where the belt lies.' },
+        face: { label: 'neutral', cue: 'Her gaze rests briefly on the coiled leather across the chair.' },
+        late: { zone: 'hands', snd: 'cloth', cue: 'She waits with one hand resting on her hip.' },
+        ok: 'The belt comes cleanly into her hand, buckle first. Leather slides through the loops.',
+        lateOk: 'She threads the belt quickly and snaps the buckle shut.',
+        miss: 'She retrieves the belt from the chair herself and pulls it tight.',
+      },
+      {
+        action: 'door', aim: 'wanted the door opened for her', askLine: 'The door.',
+        early: { zone: 'hands', cue: 'She checks her cuffs once — everything is in place.' },
+        clear: { zone: 'hands', snd: 'step', cue: 'She turns fully toward the corridor door and takes two measured paces.' },
+        face: { label: 'pride', cue: 'Her chin lifts slightly; she does not reach for the latch.' },
+        late: { zone: 'hands', snd: 'step', cue: 'She stops a step before the closed door, hands clasped behind her back.' },
+        ok: 'The latch turns quietly and the door swings clear before her stride slows.',
+        lateOk: 'The door opens as she waits; she steps through without breaking posture.',
+        miss: 'She reaches past you, turns the latch herself, and gives you a cool glance.',
+      },
+    ],
+    quiets: [
+      {
+        early: { zone: 'face', cue: 'She pauses before the mirror, checking the line of her collar.' },
+        mid: { zone: 'face', label: 'neutral', cue: 'Her expression settles into her public mask — she needs a quiet second.' },
+        end: 'She gives a tiny nod to her reflection and moves on.',
+        interrupt: 'Her eyes meet yours in the glass, cool at the intrusion.',
+      },
+    ],
+    feints: [
+      {
+        baitAction: 'door', realAction: 'pda',
+        baitCue: { zone: 'hands', snd: 'step', cue: 'She takes one crisp step toward the door, then halts.' },
+        baitFace: { label: 'amusement', cue: 'She glances back over her shoulder to see if you already jumped for the latch.' },
+        realCue: { zone: 'hands', snd: 'pda_msg', cue: 'Her hand taps her empty pocket instead, eyes on the desk.' },
+      },
+    ],
+  },
 };
-$('reduced').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
-$('reduced').onchange = () => document.body.classList.toggle('reduced', $('reduced').checked);
-$('reduced').onchange();
-document.addEventListener('keydown', event => {
-  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input,select')) return;
-  if (event.key.toLowerCase() === 'b') startGame();
-  if (event.key.toLowerCase() === 'h' && $('start').hidden) togglePanel();
+
+/* ======================================================================== styles & tuning (drafts for TUNING.craft.reading) */
+const STYLES = {
+  neutral:      { win: 12.5, gap: [5.5, 9],  glance: 0.3,  gaze: 'free', ask: 'plain',     feint: 0,    quiet: 0.28, sparse: false, retry: false, talk: 0.55 },
+  affectionate: { win: 14.5, gap: [6, 10],   glance: 0.35, gaze: 'free', ask: 'plain',     feint: 0,    quiet: 0.25, sparse: false, retry: true,  talk: 0.65 },
+  playful:      { win: 10.5, gap: [4.5, 8],  glance: 0.45, gaze: 'free', ask: 'hint',      feint: 0.35, quiet: 0.22, sparse: false, retry: false, talk: 0.72 },
+  possessive:   { win: 12,   gap: [5, 8.5],  glance: 0.55, gaze: 'eyes', ask: 'attention', feint: 0.08, quiet: 0.25, sparse: false, retry: false, talk: 0.55 },
+  obsessive:    { win: 10.5, gap: [4, 7.5],  glance: 0.68, gaze: 'eyes', ask: 'hint',      feint: 0.15, quiet: 0.28, sparse: true,  retry: false, talk: 0.55 },
+  cold:         { win: 10,   gap: [6, 10],   glance: 0.35, gaze: 'down', ask: 'silent',    feint: 0,    quiet: 0.34, sparse: true,  retry: false, talk: 0.18 },
+  cruel:        { win: 9.5,  gap: [4.5, 8],  glance: 0.5,  gaze: 'down', ask: 'silent',    feint: 0.38, quiet: 0.25, sparse: true,  retry: false, talk: 0.52 },
+  vindictive:   { win: 10.5, gap: [5, 8.5],  glance: 0.45, gaze: 'down', ask: 'penalty',   feint: 0.2,  quiet: 0.28, sparse: true,  retry: false, talk: 0.48 },
+  regal:        { win: 12.5, gap: [6, 9.5],  glance: 0.52, gaze: 'down', ask: 'form',      feint: 0.16, quiet: 0.28, sparse: true,  retry: false, talk: 0.45 },
+  clinical:     { win: 11,   gap: [6, 6.5],  glance: 0.35, gaze: 'free', ask: 'evidence',  feint: 0,    quiet: 0.32, sparse: false, retry: false, talk: 0.42 },
+  ritual:       { win: 11.5, gap: [6.5, 7],  glance: 0.4,  gaze: 'down', ask: 'penalty',   feint: 0,    quiet: 0.3,  sparse: false, retry: false, talk: 0.38 },
+  drill:        { win: 8.5,  gap: [4, 6],    glance: 0.48, gaze: 'down', ask: 'penalty',   feint: 0,    quiet: 0.26, sparse: true,  retry: false, talk: 0.45 },
+};
+const STYLE_NOTE = {
+  neutral: 'even pace; plain cues; asking is answered directly',
+  affectionate: 'unhurried; gives a gentle second try on a wrong read; asking is fine',
+  playful: 'feints and teasing looks; asking buys a hint, never a straight answer',
+  possessive: 'glances up often and wants your eyes on her when she does',
+  obsessive: 'watches closely, sparse cues; wants your eyes meeting hers',
+  cold: 'sparse cues, long silences, eyes down; asking meets silence',
+  cruel: 'tight windows, feints, eyes down; asking meets silence and amusement',
+  vindictive: 'remembers misses; sparse cues; asking costs you',
+  regal: 'expects anticipation without a word; eyes down when she looks up; asking requires proper form',
+  clinical: 'measured intervals; asking earns one pointed gesture and a note',
+  ritual: 'even cadence; eyes down; asking breaks the silence',
+  drill: 'tightest windows; sparse cues; eyes down; asking is a fault',
+};
+const LINES = {
+  neutral: {
+    sharp: ['Good.', 'Right on time.'], ok: ['Thanks.', 'Just so.'], late: ['There.', 'About time.'],
+    wrong: ['Not that.', 'Leave that.'], retry: ['No — look again.'],
+    miss: ['Never mind.', 'I have it.'], interrupt: ['Wait a moment.', 'Not yet.'],
+    feint: ['Too quick.', 'I wasn’t asking for that.'],
+    stare: ['Something on my face?', 'Eyes down.'], lookMe: ['Look at me.'],
+    quietOk: ['', ''], askBad: ['Don’t ask. Watch.'],
+    endGood: ['You were paying attention.'], endMid: ['Adequate.'], endPoor: ['Your mind was elsewhere.'],
+  },
+  affectionate: {
+    sharp: ['You always know.', 'Thank you, love.'], ok: ['Thank you.', 'Just what I needed.'], late: ['Thanks, sweetheart.'],
+    wrong: ['Oh — not that one.'], retry: ['Close — look again, love.'],
+    miss: ['It’s fine, I’ve got it.'], interrupt: ['Give me just a second, okay?'],
+    feint: ['Haha, almost.'],
+    stare: ['Am I that distracting?', 'You’re staring.'], lookMe: ['Look at me a second.'],
+    quietOk: ['Thank you for waiting.'], askBad: ['You can always ask.'],
+    endGood: ['You read me so well.'], endMid: ['Thank you for staying with me.'], endPoor: ['Distracted today? It’s alright.'],
+  },
+  playful: {
+    sharp: ['Ooh, sharp~', 'Caught that, did you?'], ok: ['Nice~', 'Good eye.'], late: ['A little slow~', 'Just in time~'],
+    wrong: ['Nope~', 'Guess again? Too late~'], retry: ['Try again~'],
+    miss: ['Too slow~ I’ll do it.'], interrupt: ['Hey, thinking here~'],
+    feint: ['Fell for it~', 'Hook, line, and sinker~'],
+    stare: ['Like what you see~?', 'Caught staring~'], lookMe: ['Eyes up here~'],
+    quietOk: ['Didn’t bite~'], askBad: ['Where’s the fun if I tell you~?'],
+    endGood: ['Not bad at all~'], endMid: ['Could be sharper~'], endPoor: ['Clueless today~ cute, though.'],
+  },
+  possessive: {
+    sharp: ['Good. You watch me closely.', 'Yes. Like that.'], ok: ['Good.', 'Right there.'], late: ['Where was your mind?'],
+    wrong: ['Look at me, not around the room.'],
+    miss: ['You weren’t watching me.'], interrupt: ['Stay still until I want you.'],
+    feint: ['Eager. Wait for the real sign.'],
+    stare: ['Good. Keep looking.'], lookMe: ['Look at me when I look at you.', 'Eyes on me.'],
+    quietOk: ['Good. Quiet.'], askBad: ['Look at me first.'],
+    endGood: ['You know me. Good.'], endMid: ['Watch closer next time.'], endPoor: ['You barely looked at me.'],
+  },
+  obsessive: {
+    sharp: ['Yes. You noticed.', 'Exactly.'], ok: ['Yes.', 'You saw it.'], late: ['Late. You missed the first sign.'],
+    wrong: ['No. Look at the pattern.'],
+    miss: ['I waited to see if you’d notice. You didn’t.'], interrupt: ['Don’t break it. Watch.'],
+    feint: ['You didn’t look closely enough.'],
+    stare: ['Yes. Keep watching.'], lookMe: ['Look at me. Why did you look away?'],
+    quietOk: ['You knew not to move.'], askBad: ['You should already know.'],
+    endGood: ['You saw every single one.'], endMid: ['Half-blind. Try harder.'], endPoor: ['You weren’t reading me at all.'],
+  },
+  cold: {
+    sharp: ['Adequate.', ''], ok: ['', 'Fine.'], late: ['Slow.'],
+    wrong: ['Leave it.', 'No.'],
+    miss: ['', 'Done.'], interrupt: ['Quiet.', 'Do not interrupt.'],
+    feint: ['Careless.'],
+    stare: ['Eyes down.', 'Stop staring.'], lookMe: ['Look.'],
+    quietOk: [''], askBad: [''],
+    endGood: ['Acceptable.'], endMid: [''], endPoor: ['Useless.'],
+  },
+  cruel: {
+    sharp: ['Hm. Paying attention, are we?'], ok: ['Passable.'], late: ['Pathetic timing.'],
+    wrong: ['Wrong. Were you even watching?', 'Clumsy.'],
+    miss: ['Do I have to spell everything out?', 'Slow.'], interrupt: ['Did I give you permission to move?'],
+    feint: ['Too easy.', 'Jumped like a dog.'],
+    stare: ['Eyes down. Now.', 'Who told you to look at my face?'], lookMe: ['Look at me.'],
+    quietOk: ['Tch. Restraint.'], askBad: [''],
+    endGood: ['Pity. I hoped you’d trip.'], endMid: ['Sloppy.'], endPoor: ['Blind and clumsy. Good to know.'],
+  },
+  vindictive: {
+    sharp: ['Remember how that felt.'], ok: ['Noted.'], late: ['Late. Noted.'],
+    wrong: ['I will remember that.', 'Wrong again.'],
+    miss: ['Another thing you missed.'], interrupt: ['Wait until you are wanted.'],
+    feint: ['Careless. That goes on your account.'],
+    stare: ['Lower your eyes.', 'Do not stare at me.'], lookMe: ['Look at me.'],
+    quietOk: [''], askBad: ['Once only.'],
+    endGood: ['You kept up. This time.'], endMid: ['Still sloppy.'], endPoor: ['You owe me for wasting my quiet.'],
+  },
+  regal: {
+    sharp: ['Seamless. As it should be.', 'Well attended.'], ok: ['Acceptable.', 'Mm.'], late: ['You kept me waiting.'],
+    wrong: ['Attend more closely.', 'That is not what I required.'],
+    miss: ['Must I attend to myself while you stand there?'], interrupt: ['Silence. I am thinking.'],
+    feint: ['Haste is unbecoming.'],
+    stare: ['Lower your gaze.', 'You do not stare at me.'], lookMe: ['Look at me.'],
+    quietOk: ['Discreet.'], askBad: ['You will lower your eyes before addressing me.'],
+    endGood: ['Invisible and exact. Very good.'], endMid: ['Serviceable.'], endPoor: ['You were loud with your ignorance.'],
+  },
+  clinical: {
+    sharp: ['Prompt. Noted.'], ok: ['Correct.'], late: ['Delayed response. Noted.'],
+    wrong: ['Does not fit the evidence.'],
+    miss: ['Missed cue. Noted.'], interrupt: ['Premature intervention.'],
+    feint: ['False positive.'],
+    stare: ['Sustained gaze noted.'], lookMe: ['Eye contact.'],
+    quietOk: ['Correct restraint.'], askBad: ['Observe before asking.'],
+    endGood: ['High accuracy.'], endMid: ['Mixed readings.'], endPoor: ['Poor observation.'],
+  },
+  ritual: {
+    sharp: ['In its place.', 'Seamless.'], ok: ['Correct.'], late: ['Out of time.'],
+    wrong: ['Out of turn.', 'Not the rite.'],
+    miss: ['The moment passed.'], interrupt: ['You broke the silence.'],
+    feint: ['Hasty.'],
+    stare: ['Eyes to your place.'], lookMe: ['Eyes here.'],
+    quietOk: ['Kept.'], askBad: ['Silence was required.'],
+    endGood: ['The quiet was well kept.'], endMid: ['Uneven.'], endPoor: ['You broke the rhythm throughout.'],
+  },
+  drill: {
+    sharp: ['Sharp! Carry on.', 'Clean.'], ok: ['Correct.'], late: ['Too slow!'],
+    wrong: ['Wrong! Read the signal!'],
+    miss: ['Missed signal!'], interrupt: ['Hold position!'],
+    feint: ['Jumped the gun!'],
+    stare: ['Eyes front! Not on my face!'], lookMe: ['Eyes on me!'],
+    quietOk: ['Good hold.'], askBad: ['Report what you saw!'],
+    endGood: ['To standard.'], endMid: ['Passable. Tighten up.'], endPoor: ['Below standard.'],
+  },
+};
+const AIM = {
+  neutral: 'to work in quiet and be read without spelling it out',
+  affectionate: 'to share a quiet hour and see how well the commander knows her',
+  playful: 'to tease the commander with half-signs and see what lands',
+  possessive: 'to feel the commander’s eyes and attention kept on her alone',
+  obsessive: 'to see whether the commander noticed every small pattern of hers',
+  cold: 'uninterrupted work and silent competence, nothing more',
+  cruel: 'to catch the commander guessing wrong or staring out of turn',
+  vindictive: 'to keep count of every missed sign and clumsy interruption',
+  regal: 'to be attended seamlessly, in silence, without having to speak a word',
+  clinical: 'to measure how accurately the commander reads silent cues',
+  ritual: 'an unbroken rhythm of silence and right timing',
+  drill: 'prompt, faultless reading of every signal to standard',
+};
+const BREAKERS = ['cruel', 'vindictive'];
+const FACE = {
+  idle: 'neutral', sharp: 'approval', ok: 'approval', late: 'neutral',
+  wrong: 'disapproval', miss: 'annoyance', interrupt: 'annoyance', feint: 'amusement',
+  stare: 'disapproval', lookMe: 'annoyance', ask: 'neutral',
+};
+const FACE_STYLE = {
+  affectionate: { sharp: 'joy', ok: 'caring', wrong: 'caring', miss: 'neutral', stare: 'amusement' },
+  playful: { sharp: 'surprise', feint: 'amusement', wrong: 'amusement', stare: 'amusement' },
+  regal: { sharp: 'pride', ok: 'approval', miss: 'disapproval', stare: 'anger', interrupt: 'disapproval' },
+  cruel: { sharp: 'surprise', wrong: 'amusement', feint: 'amusement', miss: 'annoyance', stare: 'anger' },
+  cold: { sharp: 'neutral', ok: 'neutral', wrong: 'disapproval', stare: 'disapproval' },
+  possessive: { sharp: 'approval', lookMe: 'disapproval', miss: 'annoyance' },
+  obsessive: { sharp: 'admiration', lookMe: 'disappointment', wrong: 'disappointment' },
+  clinical: { sharp: 'curiosity', ok: 'neutral', wrong: 'neutral' },
+  drill: { sharp: 'approval', wrong: 'anger', miss: 'annoyance', stare: 'anger' },
+};
+
+/* ======================================================================== settings */
+const S = {
+  activity: 'reports', style: 'regal', frame: 'role', len: 120,
+  womanId: 'w1',
+  manner: { tempo: 0, intensity: 0, warmth: 0, order: 0, voice: 0 },
+  ins: 3, comp: 1, mem: 0,
+  sound: true, vol: 0.8, showZones: false, showDbg: false,
+  reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  faceFade: 280,
+};
+const ST = () => STYLES[S.style];
+const ACT = () => ACTIVITIES[S.activity];
+const effectiveGazeRule = () => {
+  if (S.frame === 'equal') return 'free';
+  const base = ST().gaze;
+  if (S.frame === 'play' && base === 'down' && !['regal', 'cold', 'cruel'].includes(S.style)) return 'free';
+  return base;
+};
+const linesOf = (kind) => { const own = (LINES[S.style] ?? LINES.neutral)[kind]; return own !== undefined ? own : (LINES.neutral[kind] ?? ['']); };
+function line(kind) {
+  const pool = linesOf(kind); G.used ??= new Map();
+  let u = G.used.get(pool); if (!u || u.size >= pool.length) { u = new Set(); G.used.set(pool, u); }
+  G.said = (G.said ?? 0) + 1;
+  let i = Math.floor(hash01(`line|${G.id}|${kind}|${G.said}`) * pool.length);
+  while (u.has(i)) i = (i + 1) % pool.length;
+  u.add(i); return pool[i];
+}
+function faceOf(what) { return (FACE_STYLE[S.style] ?? {})[what] ?? FACE[what] ?? 'neutral'; }
+
+/* ======================================================================== audio (balance.html / edge.html kit) */
+const A = { ctx: null, buf: {} };
+function audioInit() {
+  if (A.ctx) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)(); A.ctx = ctx;
+  A.master = ctx.createGain(); A.master.gain.value = S.sound ? S.vol : 0; A.master.connect(ctx.destination);
+  A.world = ctx.createGain(); A.world.connect(A.master); A.body = ctx.createGain(); A.body.connect(A.master);
+  const mk = (sec, fill) => { const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate); fill(b.getChannelData(0)); return b; };
+  A.white = mk(2, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
+  A.brown = mk(4, (d) => { let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } });
+  const room = ctx.createBufferSource(); room.buffer = A.brown; room.loop = true;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+  const g = ctx.createGain(); g.gain.value = 0.04; room.connect(lp); lp.connect(g); g.connect(A.world); room.start();
+}
+async function loadSamples() {
+  await Promise.all(Object.entries(SAMPLE_URLS).map(async ([k, u]) => {
+    try { const r = await fetch(u); A.buf[k] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) { /* synth fallback */ }
+  }));
+}
+function play(id, { g = 0.45, pan = 0, rate = 1, lp = 0, hp = 0, dest, at = 0, offset = 0, dur } = {}) {
+  if (!A.ctx || !A.buf[id]) return null;
+  const ctx = A.ctx, t = ctx.currentTime + Math.max(0, at);
+  const src = ctx.createBufferSource(); src.buffer = A.buf[id]; src.playbackRate.value = rate;
+  const gn = ctx.createGain(); gn.gain.value = g; src.connect(gn); let n = gn;
+  if (hp) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; n.connect(f); n = f; }
+  if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; n.connect(f); n = f; }
+  if (pan) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); n.connect(p); n = p; }
+  n.connect(dest ?? A.world);
+  if (dur) { gn.gain.setValueAtTime(g, t + dur / rate - 0.05); gn.gain.linearRampToValueAtTime(0.0001, t + dur / rate); }
+  src.start(t, offset, (dur ?? (A.buf[id].duration - offset)) + 0.05); return { src, gn };
+}
+function noise({ at = 0, dur = 0.16, type = 'bandpass', f = 1200, f2, q = 1.2, gain = 0.08, attack = 0.01, dest, pan = 0 }) {
+  if (!A.ctx) return; const ctx = A.ctx, t = ctx.currentTime + at;
+  const src = ctx.createBufferSource(); src.buffer = A.white; src.loop = true;
+  const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
+  if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(fl); fl.connect(g); let n = g; if (pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); n = p; }
+  n.connect(dest ?? A.world); src.start(t, Math.random()); src.stop(t + dur + 0.05);
+}
+const SFX = {
+  pen: () => { for (let i = 0; i < 3; i++) noise({ at: i * 0.048 + Math.random() * 0.02, dur: 0.036, f: 2500 + Math.random() * 1700, q: 3, gain: 0.038 }); },
+  cue: (kind, pan = 0) => {
+    const p = pan || rand(-0.35, 0.35);
+    if (kind === 'page') return play(pick(['page1', 'page2', 'page3', 'page4']), { g: 0.42, pan: p, rate: rand(0.92, 1.08) });
+    if (kind === 'mug') return play(pick(['mug1', 'mug2']), { g: 0.46, pan: p, rate: rand(0.95, 1.06) });
+    if (kind === 'glass') return play(pick(['glass1', 'glass2']), { g: 0.42, pan: p, rate: rand(0.95, 1.06) });
+    if (kind === 'cloth') return play(pick(['cloth1', 'cloth2', 'cloth3', 'cloth4']), { g: 0.34, pan: p, lp: 4600 });
+    if (kind === 'creak') return play(pick(['creak1', 'creak2', 'creak3']), { g: 0.32, pan: p, lp: 3200 });
+    if (kind === 'wood' || kind === 'wood1' || kind === 'wood2') return play(kind === 'wood' ? pick(['wood1', 'wood2']) : kind, { g: 0.38, pan: p });
+    if (kind === 'step') return play(pick(['step_w0', 'step_w1']), { g: 0.4, pan: p });
+    if (kind === 'soft' || kind === 'soft1' || kind === 'soft2') return play(kind === 'soft' ? pick(['soft1', 'soft2']) : kind, { g: 0.3, pan: p });
+    if (kind === 'breath') return play('breath', { g: 0.16, rate: rand(0.9, 1.08), offset: 2.0, dur: 1.3, lp: 2200, pan: p });
+    if (kind === 'pour') return play('pour', { g: 0.4, pan: p, dur: 1.5 });
+    if (kind === 'pencil_write') return play('pencil_write', { g: 0.24, pan: p, rate: rand(0.95, 1.05), dur: 1.7 });
+    if (kind === 'pencil_erase') return play('pencil_erase', { g: 0.26, pan: p, rate: rand(0.95, 1.05), dur: 1.1 });
+    if (kind === 'pda_msg') return play('pda_msg', { g: 0.24, pan: p });
+    if (kind === 'metal_click' || kind === 'metal_latch' || kind === 'metal_light') return play(kind, { g: 0.3, pan: p, rate: rand(0.94, 1.06) });
+    if (A.buf[kind]) return play(kind, { g: 0.38, pan: p, rate: rand(0.94, 1.06) });
+    return play('soft1', { g: 0.25, pan: p });
+  },
+  glance: () => { play(pick(['cloth1', 'cloth3']), { g: 0.22, lp: 3400 }); play('creak1', { g: 0.16, lp: 2200 }); },
+  beat: (g = 0.09) => {
+    if (!A.ctx) return; const ctx = A.ctx, t = ctx.currentTime;
+    for (const [at, k] of [[0, 1], [0.22, 0.65]]) {
+      const o = ctx.createOscillator(), v = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(58, t + at); o.frequency.exponentialRampToValueAtTime(38, t + at + 0.12);
+      v.gain.setValueAtTime(0.0001, t + at); v.gain.exponentialRampToValueAtTime(g * k, t + at + 0.015); v.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.16);
+      o.connect(v); v.connect(A.body); o.start(t + at); o.stop(t + at + 0.2);
+    }
+  },
+};
+
+/* ======================================================================== zones on her picture (edge.html's marker) */
+const ZONE_NAMES = ['face', 'hands', 'hands2'];
+let ZONES = JSON.parse(localStorage.getItem('alius.proto.reading.zones') || 'null');
+let HER_FRONT = 0;
+const herLayers = () => [$('#her'), $('#her2')];
+function herRect() { const el = HER_FRONT ? $('#her2') : $('#her'); if (!el.naturalWidth) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+function zoneRadii(r, zs) {
+  const z = Object.entries(zs), out = {};
+  for (const [k, p] of z) {
+    let dmin = 1e9;
+    for (const [k2, q] of z) if (k2 !== k) dmin = Math.min(dmin, Math.hypot((p[0] - q[0]) * r.w, (p[1] - q[1]) * r.h));
+    const auto = clamp(dmin / 2, r.h * 0.05, r.h * 0.1);
+    out[k] = p[3] !== undefined ? { rx: p[2] * r.h, ry: p[3] * r.h, rot: ((p[4] ?? 0) * Math.PI) / 180 } : p[2] !== undefined ? { rx: p[2] * r.h, ry: p[2] * r.h } : { rx: auto, ry: auto };
+  }
+  return out;
+}
+function inEllipse(dx, dy, z) { const a = -(z.rot ?? 0), c = Math.cos(a), sn = Math.sin(a); return [(dx * c - dy * sn) / z.rx, (dx * sn + dy * c) / z.ry]; }
+function zonesNow() {
+  const W = innerWidth, H = innerHeight, r = herRect();
+  if (!ZONES || !r) return { face: [{ x: 0.5 * W, y: 0.27 * H, rx: 0.14 * H, ry: 0.15 * H, rot: 0 }], hands: [{ x: 0.5 * W, y: 0.66 * H, rx: 0.22 * H, ry: 0.14 * H, rot: 0 }] };
+  const rad = zoneRadii(r, ZONES), at = (k) => ({ x: r.x + ZONES[k][0] * r.w, y: r.y + ZONES[k][1] * r.h, ...rad[k] });
+  return { face: ZONES.face ? [at('face')] : [], hands: ['hands', 'hands2'].filter((k) => ZONES[k]).map(at) };
+}
+const MOUSE = { x: innerWidth * 0.25, y: innerHeight * 0.72 };
+const ATT = { x: innerWidth * 0.25, y: innerHeight * 0.72, vx: 0, vy: 0 };
+function zoneOfAttention() {
+  const Z = zonesNow(), inside = (z) => Math.hypot(...inEllipse(ATT.x - z.x, ATT.y - z.y, z)) < 1;
+  if (Z.face.some(inside)) return 'face';
+  if (Z.hands.some(inside)) return 'hands';
+  return 'away';
+}
+
+/* zone marker (copied from edge.html) */
+const MARK = { on: false, i: 0, names: ZONE_NAMES, pts: {} };
+function markPrompt() {
+  $('#markPrompt').textContent = MARK.i >= MARK.names.length
+    ? 'wheel turns the last ellipse (Shift: finer) · click anywhere or Enter: done'
+    : `press on the centre of: ${MARK.names[MARK.i] === 'hands2' ? 'a second desk/hand area (optional: Enter to finish)' : MARK.names[MARK.i] === 'hands' ? 'her hands / work area' : 'her face'} · drag for width/height, wheel turns (Shift: circle; click: auto) · Esc cancels`;
+}
+function markStart() { if (G && G.phase === 'loop') return; if (!herRect()) return; $('#start').style.display = 'none'; MARK.on = true; MARK.i = 0; MARK.pts = {}; MARK.last = null; document.body.classList.add('marking'); $('#markPrompt').style.display = 'block'; markPrompt(); }
+function markDown(x, y) { if (MARK.i >= MARK.names.length) { markFinish(); return; } const r = herRect(); if (!r) return; MARK.last = null; MARK.drag = { x, y, rad: 0, rot: 0 }; MARK.pts[MARK.names[MARK.i]] = [+((x - r.x) / r.w).toFixed(3), +((y - r.y) / r.h).toFixed(3)]; }
+function markMove(x, y, circle) { const d = MARK.drag; if (!d) return; d.rad = Math.hypot(x - d.x, y - d.y); d.circle = circle; d.rx = circle ? d.rad : Math.max(6, Math.abs(x - d.x)); d.ry = circle ? d.rad : Math.max(6, Math.abs(y - d.y)); }
+function markUp() {
+  const d = MARK.drag; if (!d) return; MARK.drag = null; const r = herRect(); if (!r) return;
+  const name = MARK.names[MARK.i];
+  if (d.rad > 8) MARK.pts[name] = d.circle ? [...MARK.pts[name].slice(0, 2), +Math.max(0.02, d.rad / r.h).toFixed(3)] : [...MARK.pts[name].slice(0, 2), +Math.max(0.015, d.rx / r.h).toFixed(3), +Math.max(0.015, d.ry / r.h).toFixed(3), d.rot ?? 0];
+  if (MARK.pts[name].length >= 4) MARK.last = name;
+  MARK.i += 1; markPrompt();
+}
+function markFinish() {
+  if (!MARK.pts.face || !MARK.pts.hands) { markCancel(); return; }
+  ZONES = { ...MARK.pts }; MARK.on = false; MARK.last = null; document.body.classList.remove('marking'); $('#markPrompt').style.display = 'none';
+  localStorage.setItem('alius.proto.reading.zones', JSON.stringify(ZONES));
+  const j = JSON.stringify({ slot: 'her', zones: ZONES }); navigator.clipboard?.writeText(j).catch(() => {}); $('#zoneNote').textContent = j;
+}
+function markCancel() { MARK.on = false; MARK.drag = null; MARK.last = null; document.body.classList.remove('marking'); $('#markPrompt').style.display = 'none'; }
+addEventListener('wheel', (e) => {
+  if (!MARK.on) return; e.preventDefault();
+  const step = (e.shiftKey ? 1 : 5) * Math.sign(e.deltaY || e.deltaX);
+  if (MARK.drag && !MARK.drag.circle) MARK.drag.rot = ((MARK.drag.rot ?? 0) + step + 360) % 360;
+  else if (MARK.last && MARK.pts[MARK.last]?.length >= 4) { const z = MARK.pts[MARK.last]; z[4] = ((z[4] ?? 0) + step + 360) % 360; }
+}, { passive: false });
+
+/* ======================================================================== session planner (pure hash, no rng draw) */
+let G = null;
+function tempoK() { return clamp(1 - 0.12 * S.manner.tempo, 0.72, 1.32); }
+function winSec() {
+  const st = ST();
+  const insK = 1 + 0.08 * (S.ins - 3);
+  const frameK = S.frame === 'rule' ? 0.88 : S.frame === 'role' ? 0.94 : S.frame === 'equal' ? 1.12 : 1;
+  return clamp(st.win * tempoK() * insK * frameK, 5.5, 20);
+}
+function gapSec(k) {
+  const [a, b] = ST().gap;
+  const mid = (a + b) / 2, spread = ((b - a) / 2) * clamp(1 - 0.25 * S.manner.order, 0.15, 1.5);
+  return Math.max(2.6, hrand(mid - spread, mid + spread, k) * tempoK());
+}
+
+function planBeat(idx) {
+  const act = ACT(), st = ST(), k = `${G.id}|b|${idx}`;
+  const r = hash01(`kind|${k}`);
+  const feintP = act.feints.length ? clamp(st.feint + 0.05 * S.manner.intensity, 0, 0.55) : 0;
+  const quietP = clamp(st.quiet, 0.15, 0.45);
+  // never two feints in a row, and first beat is never a feint so the player feels the room first
+  if (idx > 0 && G.lastKind !== 'feint' && r < feintP) {
+    const f = hpick(act.feints, `fp|${k}`);
+    const real = act.needs.find((n) => n.action === f.realAction) ?? act.needs[0];
+    return { idx, kind: 'feint', f, need: real, dur: winSec() * 1.18, stage: -1, asked: false, retried: false, baitEnd: 3.1 * tempoK(), t: 0 };
+  }
+  if (G.lastKind !== 'quiet' && r < feintP + quietP) {
+    const q = hpick(act.quiets, `qp|${k}`);
+    return { idx, kind: 'quiet', q, dur: hrand(7.5, 10.5, `qd|${k}`) * tempoK(), stage: -1, asked: false, t: 0 };
+  }
+  // pick a need without repeating the immediate previous one
+  const pool = act.needs.filter((n) => n.action !== G.lastAction);
+  const need = hpick(pool.length ? pool : act.needs, `np|${k}`);
+  G.lastAction = need.action;
+  return { idx, kind: 'need', need, dur: winSec(), stage: -1, asked: false, retried: false, t: 0 };
+}
+
+function newRun() {
+  const id = `rh${Date.now() % 1000000}`;
+  const tells = tellsOf(S.womanId);
+  return {
+    id, phase: 'idle', t: 0, tells,
+    beat: null, beatIdx: 0, lastKind: '', lastAction: '',
+    nextBeatAt: 4.5 * tempoK(), nextAmbAt: 1.6, nextGlanceAt: hrand(7, 13, `g0|${id}`) * tempoK(),
+    glance: null, stareRun: 0, faceResetAt: 0, tension: 0,
+    zone: 'away',
+    seenTells: { busy: S.mem >= 3 ? 2 : 0, need: S.mem >= 3 ? 2 : 0, warn: S.mem >= 3 ? 2 : 0 },
+    recalled: { busy: false, need: false, warn: false },
+    records: [],
+    tally: {
+      total: 0, sharp: 0, ok: 0, late: 0, wrong: 0, missed: 0,
+      quietKept: 0, interrupted: 0, unprompted: 0,
+      feintKept: 0, baited: 0,
+      asks: 0, askFaults: 0,
+      glances: 0, gazeFaults: 0, gazeGood: 0,
+      faceTime: 0, handsTime: 0, awayTime: 0,
+    },
+  };
+}
+
+function buildActionBar() {
+  const host = $('#actions'); host.replaceChildren();
+  ACT().actions.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.className = 'actBtn'; b.dataset.key = a.key;
+    b.innerHTML = `<span class="k">${i + 1}</span>${a.label}`;
+    b.onclick = () => actOn(a.key, b);
+    host.appendChild(b);
+  });
+  const ask = document.createElement('button');
+  ask.className = 'actBtn askBtn'; ask.dataset.key = 'ask';
+  ask.innerHTML = `<span class="k">A</span>Ask her`;
+  ask.onclick = () => askHer(ask);
+  host.appendChild(ask);
+}
+
+function begin() {
+  audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume();
+  if (!A.loaded) { A.loaded = true; loadSamples(); }
+  if (MARK.on) markCancel();
+  $('#summary').style.display = 'none';
+  $('#hand').replaceChildren(); $('#senses').replaceChildren(); $('#feel').replaceChildren();
+  G = newRun(); G.phase = 'loop';
+  setBackdrop(ACT().backdrop);
+  buildActionBar();
+  $('#actions').style.display = 'flex'; $('#stopPill').style.display = 'block'; $('#gazeWord').style.display = 'block';
+  setFace('neutral');
+  narrate(ACT().opening);
+  SFX.cue('cloth');
+}
+
+/* ======================================================================== spatial sensory cues, voice & faces */
+let senseSide = 0;
+function anchorOf(zone) {
+  const Z = zonesNow(), W = innerWidth, H = innerHeight;
+  senseSide = 1 - senseSide;
+  const dir = senseSide ? 1 : -1;
+  if (zone === 'face' && Z.face[0]) {
+    const z = Z.face[0];
+    return { x: clamp(z.x + dir * Math.max(z.rx + 170, W * 0.22), 210, W - 210), y: clamp(z.y + rand(-24, 48), 115, H * 0.44) };
+  }
+  if (zone === 'hands' && Z.hands[0]) {
+    const z = Z.hands[0];
+    return { x: clamp(z.x + dir * Math.max(z.rx + 150, W * 0.23), 210, W - 210), y: clamp(z.y + rand(-48, 36), H * 0.46, H - 185) };
+  }
+  return { x: clamp(W * (senseSide ? 0.77 : 0.23) + rand(-35, 35), 210, W - 210), y: clamp(H * rand(0.24, 0.64), 125, H - 185) };
+}
+function sense(text, { zone = 'room', cls = '', faint = false, dur = 4600 } = {}) {
+  if (!text) return;
+  const el = document.createElement('div');
+  el.className = `sense ${zone} ${cls}${faint ? ' faint' : ''}`;
+  el.textContent = text;
+  const pt = anchorOf(zone);
+  el.style.left = `${pt.x.toFixed(0)}px`; el.style.top = `${pt.y.toFixed(0)}px`;
+  $('#senses').appendChild(el);
+  while ($('#senses').children.length > 5) $('#senses').firstChild.remove();
+  requestAnimationFrame(() => el.classList.add('on'));
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 900); }, dur);
+}
+function say(text, cls = '') {
+  if (!text) return;
+  const el = document.createElement('div'); el.className = `her-line ${cls}`; el.textContent = text;
+  el.style.setProperty('--write', `${Math.max(150, text.length * 32)}ms`);
+  el.style.setProperty('--steps', String(Math.max(4, text.length * 2)));
+  const side = hash01(`side|${G ? G.id : 0}|${G ? G.said : 0}`) < 0.5 ? 0.58 : 0.28;
+  el.style.left = `${clamp(innerWidth * side, 160, innerWidth - 420)}px`;
+  const showing = [...$('#hand').children].filter((c) => !c.classList.contains('gone')).length;
+  el.style.top = `${innerHeight * rand(0.16, 0.22) + showing * 56}px`;
+  el.style.transform = `rotate(${rand(-3.2, 2.8).toFixed(1)}deg)`;
+  $('#hand').appendChild(el); SFX.pen();
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 700); }, 2900);
+}
+function maybeSay(kind, force = false, cls = '') {
+  const talkP = clamp(ST().talk + 0.14 * S.manner.voice, 0.05, 0.95);
+  if (!force && hash01(`say|${G.id}|${kind}|${G.beatIdx}|${Math.floor(G.t)}`) > talkP) return;
+  say(line(kind), cls);
+}
+function feel(text, sharp = false) {
+  if (!text) return;
+  const d = document.createElement('div'); d.textContent = text; if (sharp) d.className = 'sharp';
+  $('#feel').replaceChildren(d);
+}
+function narrate(text) { $('#reply').innerHTML = `<span class="act">${text}</span>`; }
+function maybeRecall(tellKind) {
+  if (!G || G.recalled[tellKind]) return;
+  // Memory recalls a personal tell once the commander has seen it resolve before (or at memory >= 3)
+  if (S.mem >= 1 && G.seenTells[tellKind] >= Math.max(1, 3 - Math.floor(S.mem / 2))) {
+    G.recalled[tellKind] = true;
+    feel(G.tells[tellKind].recall);
+  }
+}
+
+const LABELS = ['admiration', 'amusement', 'anger', 'annoyance', 'approval', 'caring', 'confusion', 'curiosity', 'disappointment', 'disapproval', 'disgust', 'embarrassment', 'excitement', 'fear', 'gratitude', 'grief', 'joy', 'love', 'nervousness', 'neutral', 'optimism', 'pride', 'realization', 'relief', 'remorse', 'sadness', 'surprise'].sort((a, b) => b.length - a.length);
+const faces = {}; let FACEST = { label: null, src: null };
+function setFace(label, holdSec = 0) {
+  if (G && holdSec > 0) G.faceResetAt = G.t + holdSec;
+  if (label === FACEST.label && FACEST.src) return;
+  FACEST.label = label;
+  const pool = faces[label] ?? faces.neutral, src = pool ? pick(pool) : ASSETS.her;
+  FACEST.src = src; showFace(src);
+}
+function showFace(src) {
+  const [a, b] = herLayers(), front = HER_FRONT ? b : a, back = HER_FRONT ? a : b;
+  if (front.dataset.src === src) return;
+  const ms = S.reduced ? 0 : S.faceFade;
+  const swap = () => {
+    if (back.dataset.src !== src) return;
+    for (const el of [front, back]) el.style.transitionDuration = `${ms}ms`;
+    back.style.opacity = '1'; front.style.opacity = '0'; HER_FRONT = 1 - HER_FRONT;
+  };
+  back.dataset.src = src; back.onload = swap; back.src = src;
+  if (back.complete && back.naturalWidth) swap();
+}
+
+/* ======================================================================== live loop: ambient work, beats, glances */
+function startGlance() {
+  const rule = effectiveGazeRule();
+  const lead = clamp(0.95 + 0.14 * (S.ins - 3) + 0.08 * S.comp, 0.55, 1.5) * tempoK();
+  const dur = hrand(1.9, 3.0, `gd|${G.id}|${G.tally.glances}`) * tempoK();
+  G.glance = { at: G.t, checkAt: G.t + lead, until: G.t + lead + dur, rule, judged: false, wrongFor: 0, rightFor: 0 };
+  G.tally.glances++;
+  SFX.glance();
+  sense('Her movement pauses — her chin lifts slightly.', { zone: 'face', cls: 'face', faint: G.zone === 'away', dur: 2400 });
+}
+
+function stepGlance(dt) {
+  if (!G.glance) return;
+  const gl = G.glance;
+  if (G.t >= gl.checkAt) {
+    if (!gl.checkedShown) {
+      gl.checkedShown = true;
+      setFace(gl.rule === 'eyes' ? 'curiosity' : 'neutral', 2.2);
+      if (G.zone === 'face') sense('Her eyes meet yours directly.', { zone: 'face', cls: 'face', dur: 2100 });
+      else sense('You feel her gaze rest on you for a quiet moment.', { zone: 'room', cls: 'sound', dur: 2100 });
+    }
+    const bad = (gl.rule === 'down' && G.zone === 'face') || (gl.rule === 'eyes' && G.zone !== 'face');
+    const grace = clamp(0.65 + 0.12 * S.comp, 0.5, 1.25);
+    if (bad) {
+      gl.wrongFor += dt;
+      if (gl.wrongFor >= grace && !gl.judged) {
+        gl.judged = true;
+        G.tally.gazeFaults++;
+        G.tension = clamp(G.tension + 0.45, 0, 1);
+        SFX.beat(0.1);
+        if (gl.rule === 'down') {
+          setFace(faceOf('stare'), 3.2);
+          maybeSay('stare', true, 'sharp');
+          feel('She caught your eyes on her face.', true);
+          G.records.push('She caught the commander staring at her face.');
+        } else {
+          setFace(faceOf('lookMe'), 3.2);
+          maybeSay('lookMe', true);
+          feel('She looked up and found your eyes elsewhere.', true);
+          G.records.push('When she looked up, the commander did not meet her eyes.');
+        }
+      }
+    } else {
+      gl.rightFor += dt;
+    }
+  }
+  if (G.t >= gl.until) {
+    if (!gl.judged && gl.rule !== 'free' && gl.rightFor > 0.6) G.tally.gazeGood++;
+    G.glance = null;
+  }
+}
+
+function stepBeat(dt) {
+  const b = G.beat;
+  b.t += dt;
+  const p = b.t / b.dur;
+  const st = ST();
+
+  if (b.kind === 'need') {
+    const n = b.need;
+    // Stage 0: subtle opening — her personal need tell + early hand/face cue (gaze sharpens it!)
+    if (b.stage < 0) {
+      b.stage = 0;
+      const tell = G.tells.need;
+      SFX.cue(tell.snd);
+      const sharp = G.zone === tell.zone || G.zone === n.early.zone;
+      sense(tell.cue, { zone: tell.zone, cls: 'tell', faint: !sharp && st.sparse });
+      if (sharp || !st.sparse) {
+        b.sawEarly = true;
+        setTimeout(() => { if (G && G.beat === b) sense(n.early.cue, { zone: n.early.zone, cls: n.early.zone, faint: G.zone !== n.early.zone }); }, 950);
+      }
+      maybeRecall('need');
+    }
+    // Actively looking at her hands/face mid-beat catches an unseen early or facial cue live
+    if (!b.sawEarly && b.stage === 0 && G.zone === n.early.zone) {
+      b.sawEarly = true;
+      sense(n.early.cue, { zone: n.early.zone, cls: n.early.zone });
+    }
+    if (!b.sawFace && b.stage >= 1 && G.zone === 'face') {
+      b.sawFace = true;
+      sense(n.face.cue, { zone: 'face', cls: 'face' });
+    }
+    // Stage 1 (~30%): clear sound/object tell + facial micro-expression
+    if (b.stage < 1 && p >= 0.30) {
+      b.stage = 1;
+      if (n.clear.snd) SFX.cue(n.clear.snd);
+      sense(n.clear.cue, { zone: n.clear.zone, cls: n.clear.zone });
+      setFace(n.face.label, 2.8);
+      // Facial micro-cue is clearest when looking at her face (or with high insight)
+      if (G.zone === 'face' || (!st.sparse && S.ins >= 3)) {
+        b.sawFace = true;
+        setTimeout(() => { if (G && G.beat === b) sense(n.face.cue, { zone: 'face', cls: 'face', faint: G.zone !== 'face' }); }, 700);
+      }
+    }
+    // Stage 2 (~68%): personal warning tell — patience running low
+    if (b.stage < 2 && p >= 0.68) {
+      b.stage = 2;
+      const w = G.tells.warn;
+      SFX.cue(w.snd);
+      sense(w.cue, { zone: w.zone, cls: 'tell' });
+      setFace('annoyance', 3.0);
+      if (!st.sparse) setTimeout(() => { if (G && G.beat === b) { if (n.late.snd) SFX.cue(n.late.snd); sense(n.late.cue, { zone: n.late.zone, cls: n.late.zone }); } }, 900);
+      maybeRecall('warn');
+    }
+    // Expired: missed
+    if (p >= 1) {
+      G.tally.total++; G.tally.missed++;
+      G.seenTells.need++; G.seenTells.warn++;
+      G.tension = clamp(G.tension + 0.35, 0, 1);
+      setFace(faceOf('miss'), 3.2);
+      narrate(n.miss);
+      maybeSay('miss', true);
+      G.records.push(`She ${n.aim}; the commander missed the window and she handled it herself.`);
+      closeBeat();
+    }
+    return;
+  }
+
+  if (b.kind === 'quiet') {
+    const q = b.q;
+    if (b.stage < 0) {
+      b.stage = 0;
+      const bt = G.tells.busy;
+      if (q.early.snd) SFX.cue(q.early.snd); else SFX.cue(bt.snd);
+      sense(q.early.cue, { zone: q.early.zone, cls: q.early.zone });
+      setTimeout(() => { if (G && G.beat === b) sense(bt.cue, { zone: bt.zone, cls: 'tell', faint: G.zone !== bt.zone && st.sparse }); }, 1100);
+      maybeRecall('busy');
+    }
+    if (b.stage < 1 && p >= 0.45) {
+      b.stage = 1;
+      setFace(q.mid.label, 3.0);
+      sense(q.mid.cue, { zone: q.mid.zone, cls: q.mid.zone, faint: G.zone === 'away' && st.sparse });
+    }
+    if (p >= 1) {
+      G.tally.total++; G.tally.quietKept++;
+      G.seenTells.busy++;
+      setFace('relief', 2.0);
+      narrate(q.end);
+      if (hash01(`qok|${G.id}|${b.idx}`) < 0.45) maybeSay('quietOk', false, 'soft');
+      G.records.push('She paused in thought; the commander read the quiet and did not interrupt.');
+      closeBeat();
+    }
+    return;
+  }
+
+  if (b.kind === 'feint') {
+    const f = b.f, n = b.need;
+    if (b.stage < 0) {
+      b.stage = 0;
+      if (f.baitCue.snd) SFX.cue(f.baitCue.snd);
+      sense(f.baitCue.cue, { zone: f.baitCue.zone, cls: f.baitCue.zone });
+      setFace(f.baitFace.label, 2.2);
+      if (G.zone === 'face') { b.sawBaitFace = true; setTimeout(() => { if (G && G.beat === b) sense(f.baitFace.cue, { zone: 'face', cls: 'face' }); }, 650); }
+    }
+    if (!b.sawBaitFace && b.stage === 0 && G.zone === 'face') {
+      b.sawBaitFace = true;
+      sense(f.baitFace.cue, { zone: 'face', cls: 'face' });
+    }
+    // After baitEnd, she drops the bait and gives the real need tell
+    if (b.stage < 1 && b.t >= b.baitEnd) {
+      b.stage = 1;
+      G.tally.feintKept++;
+      const tell = G.tells.need;
+      SFX.cue(f.realCue.snd ?? tell.snd);
+      sense(f.realCue.cue, { zone: f.realCue.zone, cls: f.realCue.zone });
+      setTimeout(() => { if (G && G.beat === b) sense(tell.cue, { zone: tell.zone, cls: 'tell', faint: G.zone !== tell.zone }); }, 900);
+      setFace(n.face.label, 2.6);
+      maybeRecall('need');
+    }
+    if (b.stage < 2 && p >= 0.72) {
+      b.stage = 2;
+      const w = G.tells.warn;
+      SFX.cue(w.snd);
+      sense(w.cue, { zone: w.zone, cls: 'tell' });
+      setFace('annoyance', 2.8);
+      maybeRecall('warn');
+    }
+    if (p >= 1) {
+      G.tally.total++; G.tally.missed++;
+      G.seenTells.need++; G.seenTells.warn++;
+      setFace(faceOf('miss'), 3.0);
+      narrate(n.miss);
+      maybeSay('miss', true);
+      G.records.push(`After testing with a feint, she ${n.aim}; the commander missed it.`);
+      closeBeat();
+    }
+  }
+}
+
+function closeBeat() {
+  G.lastKind = G.beat.kind;
+  G.beat = null;
+  G.beatIdx++;
+  G.nextBeatAt = G.t + gapSec(`${G.id}|g|${G.beatIdx}`);
+  if (G.t >= S.len - 8) setTimeout(() => { if (G && G.phase === 'loop' && !G.beat) finish('done'); }, 2200);
+}
+
+function step(dt) {
+  const s = Math.min(0.05, dt);
+  const kSpring = 54 + 4 * S.comp, dSpring = 12 + 0.6 * S.comp;
+  ATT.vx += (kSpring * (MOUSE.x - ATT.x) - dSpring * ATT.vx) * s;
+  ATT.vy += (kSpring * (MOUSE.y - ATT.y) - dSpring * ATT.vy) * s;
+  ATT.x += ATT.vx * s; ATT.y += ATT.vy * s;
+  if (!G || G.phase !== 'loop') return;
+
+  G.t += dt;
+  G.zone = zoneOfAttention();
+  if (MOUSE.y < innerHeight - 105) G.stageZone = G.zone;
+  if (G.zone === 'face') G.tally.faceTime += dt;
+  else if (G.zone === 'hands') G.tally.handsTime += dt;
+  else G.tally.awayTime += dt;
+
+  // Prolonged unbroken stare even without a formal glance
+  if (G.zone === 'face' && !G.glance) {
+    G.stareRun += dt;
+    const limit = effectiveGazeRule() === 'down' ? 4.2 : 7.5;
+    if (G.stareRun >= limit && effectiveGazeRule() !== 'eyes') {
+      G.stareRun = 0;
+      if (effectiveGazeRule() === 'down') {
+        G.tally.gazeFaults++; G.tension = clamp(G.tension + 0.32, 0, 1); SFX.beat(0.08);
+        setFace(faceOf('stare'), 2.6); maybeSay('stare', true);
+        feel('You held your eyes on her face too long.', true);
+      } else {
+        setFace('curiosity', 2.0); maybeSay('stare', false, 'soft');
+      }
+    }
+  } else {
+    G.stareRun = Math.max(0, G.stareRun - dt * 1.5);
+  }
+
+  G.tension = Math.max(0, G.tension - dt * 0.08);
+  if (G.faceResetAt && G.t >= G.faceResetAt) { G.faceResetAt = 0; setFace('neutral'); }
+
+  // Ambient activity sounds & occasional routine lines when between beats
+  if (G.t >= G.nextAmbAt) {
+    const amb = ACT().ambient;
+    const pickAmb = hpick(amb, `amb|${G.id}|${Math.floor(G.t * 10)}`);
+    SFX.cue(pickAmb.snd);
+    if (!G.beat && hash01(`ambTxt|${G.id}|${Math.floor(G.t)}`) < 0.48) {
+      sense(pickAmb.cue, { zone: pickAmb.zone, cls: 'sound', faint: true, dur: 3800 });
+    }
+    G.nextAmbAt = G.t + hrand(3.0, 5.8, `ambNext|${G.id}|${Math.floor(G.t * 10)}`) * tempoK();
+  }
+
+  // Glances up (occur in ambient quiet or mid-beat, never overlapping)
+  if (!G.glance && G.t >= G.nextGlanceAt && G.t < S.len - 6) {
+    const pGlance = clamp(ST().glance + 0.08 * S.manner.intensity, 0.12, 0.85);
+    if (hash01(`gl|${G.id}|${Math.floor(G.t)}`) < pGlance) startGlance();
+    G.nextGlanceAt = G.t + hrand(9, 17, `glN|${G.id}|${Math.floor(G.t)}`) * tempoK();
+  }
+  stepGlance(dt);
+
+  // Active beat or start next beat
+  if (G.beat) stepBeat(dt);
+  else if (G.t >= S.len) { finish('done'); return; }
+  else if (G.t >= G.nextBeatAt && G.t < S.len - 5) { G.beat = planBeat(G.beatIdx); }
+}
+
+/* ======================================================================== player actions: act (1-4) & ask (A) */
+function flashBtn(btn, ok) {
+  if (!btn) return;
+  btn.classList.add(ok ? 'flash-ok' : 'flash-no');
+  setTimeout(() => btn.classList.remove('flash-ok', 'flash-no'), 550);
+}
+
+function actOn(key, btn) {
+  if (!G || G.phase !== 'loop') return;
+  const actDef = ACT().actions.find((a) => a.key === key);
+  if (actDef?.sound) SFX.cue(actDef.sound);
+
+  // Acting during pure ambient quiet (nothing open)
+  if (!G.beat) {
+    G.tally.unprompted++;
+    G.tension = clamp(G.tension + 0.28, 0, 1);
+    SFX.beat(0.07);
+    flashBtn(btn, false);
+    setFace(faceOf('interrupt'), 2.8);
+    maybeSay('interrupt', true);
+    narrate(`The commander ${actDef.verb} without a sign. She pauses, hand hovering.`);
+    G.records.push(`The commander moved without a sign and ${actDef.verb} while she was simply working.`);
+    return;
+  }
+
+  const b = G.beat;
+  // Acting during a concentration/quiet pause -> interruption!
+  if (b.kind === 'quiet') {
+    G.tally.total++; G.tally.interrupted++; G.seenTells.busy++;
+    G.tension = clamp(G.tension + 0.4, 0, 1);
+    SFX.beat(0.09); flashBtn(btn, false);
+    setFace(faceOf('interrupt'), 3.2);
+    narrate(b.q.interrupt);
+    maybeSay('interrupt', true, 'sharp');
+    G.records.push(`She had only paused to think; the commander interrupted by trying to ${actDef.label.toLowerCase()}.`);
+    closeBeat();
+    return;
+  }
+
+  // Acting during a feint's bait window -> baited!
+  if (b.kind === 'feint' && b.stage < 1) {
+    G.tally.total++; G.tally.baited++;
+    G.tension = clamp(G.tension + 0.42, 0, 1);
+    SFX.beat(0.09); flashBtn(btn, false);
+    setFace(faceOf('feint'), 3.2);
+    narrate('Her hand pulls back before yours reaches it — it was never what she wanted.');
+    maybeSay('feint', true);
+    G.records.push('She baited a movement with a feint, and the commander bit immediately.');
+    closeBeat();
+    return;
+  }
+
+  // Need (or feint after real need appeared)
+  const n = b.need, p = b.t / b.dur;
+  if (key === n.action) {
+    flashBtn(btn, true);
+    G.tally.total++; G.seenTells.need++;
+    const sharp = b.stage === 0 || (b.kind === 'feint' && b.t < b.baitEnd + 3.2);
+    const late = b.stage >= 2 || p >= 0.72;
+    if (sharp && !b.asked) {
+      G.tally.sharp++;
+      setFace(faceOf('sharp'), 3.0);
+      narrate(n.ok);
+      maybeSay('sharp');
+      G.records.push(`She ${n.aim}; the commander read the earliest sign and ${actDef.verb} seamlessly.`);
+    } else if (late) {
+      G.tally.late++; G.seenTells.warn++;
+      setFace(faceOf('late'), 2.6);
+      narrate(n.lateOk);
+      maybeSay('late');
+      G.records.push(`She ${n.aim}; the commander ${actDef.verb} late, only as her patience was thinning.`);
+    } else {
+      G.tally.ok++;
+      setFace(faceOf('ok'), 2.8);
+      narrate(n.ok);
+      maybeSay('ok');
+      G.records.push(`She ${n.aim}; the commander ${actDef.verb}${b.asked ? ' after asking' : ''}.`);
+    }
+    closeBeat();
+    return;
+  }
+
+  // Wrong action
+  flashBtn(btn, false);
+  if (ST().retry && !b.retried) {
+    b.retried = true;
+    setFace(faceOf('wrong'), 2.4);
+    say(line('retry'), 'soft');
+    sense(n.clear.cue, { zone: n.clear.zone, cls: n.clear.zone });
+    return;
+  }
+  G.tally.total++; G.tally.wrong++; G.seenTells.need++;
+  G.tension = clamp(G.tension + 0.38, 0, 1);
+  SFX.beat(0.09);
+  setFace(faceOf('wrong'), 3.2);
+  narrate(`She checks your hand — she ${n.aim}, not that.`);
+  maybeSay('wrong', true);
+  G.records.push(`She ${n.aim}, and the commander misread it and ${actDef.verb} instead.`);
+  closeBeat();
+}
+
+function askHer(btn) {
+  if (!G || G.phase !== 'loop') return;
+  G.tally.asks++;
+  const st = ST(), b = G.beat;
+  const equal = S.frame === 'equal';
+  const askZone = MOUSE.y >= innerHeight - 105 ? (G.stageZone ?? G.zone) : G.zone;
+
+  if (!b) {
+    setFace('curiosity', 2.4);
+    if (st.ask === 'silent' && !equal) {
+      G.tally.askFaults++;
+      sense('She does not answer. Her work goes on.', { zone: 'face', cls: 'face' });
+    } else {
+      say(equal ? 'Nothing yet — just working.' : 'Nothing. Keep quiet.', 'soft');
+    }
+    return;
+  }
+  if (b.asked) { sense('She does not repeat herself.', { zone: 'face', cls: 'face' }); return; }
+  b.asked = true;
+
+  // Regal form check: must look down (not at her face) when asking in dynamic
+  if (!equal && st.ask === 'form' && askZone === 'face') {
+    G.tally.askFaults++; G.tension = clamp(G.tension + 0.35, 0, 1);
+    setFace('disapproval', 3.0);
+    say(line('askBad'), 'sharp');
+    feel('She wants eyes lowered before being addressed.', true);
+    b.asked = false;
+    return;
+  }
+
+  if (b.kind === 'quiet') {
+    if (equal || st.ask === 'plain') {
+      say('Just a moment. Thinking.', 'soft');
+    } else if (st.ask === 'silent') {
+      G.tally.askFaults++;
+      setFace('annoyance', 2.6);
+      sense('She hears the question and says nothing. Her eyes stay on the work.', { zone: 'face', cls: 'face' });
+    } else {
+      G.tally.askFaults++;
+      setFace('annoyance', 2.6);
+      say(line('interrupt'));
+    }
+    return;
+  }
+
+  const n = b.need;
+  // Equal frame: always plain and polite
+  if (equal || st.ask === 'plain') {
+    b.dur += 3.5;
+    setFace('neutral', 2.4);
+    say(n.askLine, 'soft');
+    return;
+  }
+  if (st.ask === 'silent') {
+    G.tally.askFaults++; G.tension = clamp(G.tension + 0.25, 0, 1);
+    setFace('annoyance', 2.8);
+    sense('She hears the question and says nothing at all.', { zone: 'face', cls: 'face' });
+    return;
+  }
+  if (st.ask === 'hint') {
+    b.dur += 3.0;
+    setFace('amusement', 2.6);
+    say(line('askBad'), 'soft');
+    sense(n.face.cue, { zone: 'face', cls: 'face' });
+    return;
+  }
+  if (st.ask === 'attention') {
+    b.dur += 3.5;
+    if (askZone !== 'face') {
+      G.tally.askFaults++;
+      setFace('annoyance', 2.8);
+      say(line('askBad'));
+      b.asked = false;
+      return;
+    }
+    setFace('approval', 2.4);
+    say(n.askLine, 'soft');
+    return;
+  }
+  if (st.ask === 'evidence') {
+    b.dur += 3.0;
+    setFace('curiosity', 2.4);
+    sense(n.late.cue, { zone: n.late.zone, cls: n.late.zone });
+    return;
+  }
+  if (st.ask === 'form') {
+    G.tally.askFaults++; b.dur += 3.5;
+    setFace('neutral', 2.6);
+    say(`You may ask. ${n.askLine}`, 'soft');
+    return;
+  }
+  // penalty (drill / ritual / vindictive)
+  G.tally.askFaults++; b.dur += 3.0;
+  setFace('disapproval', 2.8);
+  say(`${line('askBad')} ${n.askLine}`);
+}
+
+/* ======================================================================== end & digest (P16c ruling 5) */
+function finish(how) {
+  if (!G || G.phase !== 'loop') return;
+  G.phase = 'done'; G.how = how; G.glance = null;
+  $('#actions').style.display = 'none'; $('#stopPill').style.display = 'none'; $('#gazeWord').style.display = 'none';
+  if (how !== 'stop') {
+    const score = (G.tally.sharp * 1.3 + G.tally.ok + G.tally.quietKept - G.tally.wrong * 1.4 - G.tally.missed * 1.2 - G.tally.interrupted * 1.2 - G.tally.baited - G.tally.gazeFaults * 0.8);
+    const kind = score >= 3.5 ? 'endGood' : score >= 0.5 ? 'endMid' : 'endPoor';
+    setFace(kind === 'endGood' ? faceOf('sharp') : kind === 'endPoor' ? faceOf('miss') : 'neutral');
+    maybeSay(kind, true);
+  }
+  setTimeout(summary, how === 'stop' ? 900 : 2800);
+}
+
+function digest() {
+  const t = G.tally, how = G.how, parts = [];
+  const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], num = (n) => NUM[n] ?? String(n);
+  const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`);
+
+  const actDesc = { reports: 'worked through reports at her desk', unwind: 'unwound in her quarters after a run', gear: 'maintained her gear at the bench', ready: 'got ready before leaving' }[S.activity];
+  parts.push(`She ${actDesc} in silence while the commander attended.`);
+  if (how === 'stop') parts.push('The commander stepped away before she finished.');
+
+  const reads = t.sharp + t.ok + t.late;
+  const slips = t.wrong + t.missed + t.interrupted + t.baited + t.unprompted;
+  const joinList = (arr) => arr.length <= 1 ? (arr[0] ?? '') : `${arr.slice(0, -1).join(', ')} and ${arr[arr.length - 1]}`;
+  if (reads || t.quietKept) {
+    const bits = [];
+    if (t.sharp) bits.push(`anticipated ${t.sharp === 1 ? 'a need' : `${num(t.sharp)} needs`} at the earliest sign`);
+    if (t.ok) bits.push(`read ${t.ok === 1 ? 'one' : num(t.ok)} cleanly`);
+    if (t.late) bits.push(`caught ${t.late === 1 ? 'one' : num(t.late)} late`);
+    if (t.quietKept) bits.push(`held still through ${t.quietKept === 1 ? 'a quiet pause' : `${num(t.quietKept)} quiet pauses`}`);
+    parts.push(`The commander ${joinList(bits)}.`);
+  }
+  if (slips) {
+    const bad = [];
+    if (t.wrong) bad.push(`misread ${times(t.wrong)}`);
+    if (t.missed) bad.push(`let ${t.missed === 1 ? 'a need pass until she handled it herself' : `${num(t.missed)} needs pass until she handled them herself`}`);
+    if (t.interrupted + t.unprompted) bad.push(`interrupted her quiet ${times(t.interrupted + t.unprompted)}`);
+    if (t.baited) bad.push(`bit on her feint ${times(t.baited)}`);
+    parts.push(`${reads || t.quietKept ? 'On the other side, the' : 'The'} commander ${joinList(bad)}.`);
+  }
+  if (t.asks) parts.push(`The commander spoke up to ask ${times(t.asks)}${t.askFaults ? ' where she wanted silence' : ''}.`);
+  if (t.gazeFaults) {
+    parts.push(effectiveGazeRule() === 'eyes'
+      ? `When she looked up, the commander’s eyes were elsewhere ${times(t.gazeFaults)}.`
+      : `She caught the commander’s eyes on her face ${times(t.gazeFaults)}.`);
+  }
+
+  // Against her expectation (engine-weighed, no raw numbers)
+  const expectedGood = (S.frame === 'equal' ? 1.5 : 2.5) + 0.3 * (S.ins - 3) + 0.25 * S.mem;
+  const perf = t.sharp * 1.4 + t.ok + t.quietKept * 0.9 + t.feintKept * 0.5 - t.wrong * 1.5 - t.missed * 1.3 - (t.interrupted + t.unprompted) * 1.3 - t.baited * 1.2 - t.gazeFaults * 0.9 - t.askFaults * 0.6;
+  const vs = how === 'stop' ? null
+    : (slips >= 3 && reads + t.quietKept <= 1) ? 'a failure'
+    : perf >= expectedGood + 1.6 ? 'better than she expected'
+    : perf <= expectedGood - 2.0 ? 'worse than she expected'
+    : 'about as she expected';
+  if (vs) parts.push(vs === 'a failure' ? 'For her it was a failure.' : `For her it went ${vs}.`);
+
+  // Her aim by style and whether she got it
+  if (how !== 'stop') {
+    const clean = slips === 0 && t.gazeFaults === 0 && (reads + t.quietKept > 0);
+    if (BREAKERS.includes(S.style)) {
+      parts.push(slips + t.gazeFaults > 0
+        ? `Her aim was ${AIM[S.style]}, and the commander gave her material: she is satisfied.`
+        : `Her aim was ${AIM[S.style]}, and the commander barely slipped: she noticed.`);
+    } else {
+      parts.push(`Her aim was ${AIM[S.style]}${clean ? ', and she got it without having to speak' : slips + t.gazeFaults >= 2 ? ', and the quiet was broken more than she liked' : ', and it mostly held'}.`);
+    }
+  }
+
+  // At most two notable things she perceived, weighted (P16c ruling 5, fnv1a hash)
+  const strictK = ['cruel', 'vindictive', 'regal', 'ritual', 'drill'].includes(S.style) ? 1.35 : ['affectionate', 'playful'].includes(S.style) ? 0.65 : 1;
+  const notes = [];
+  if (t.sharp >= 2) notes.push([0.78, 'the commander anticipating her at the very first sign']);
+  else if (t.sharp === 1) notes.push([0.52, 'the commander catching a need almost before her hand stopped']);
+  if (t.baited) notes.push([Math.min(1, 0.65 * strictK), 'the commander jumping at a feint before looking']);
+  if (t.feintKept && !t.baited) notes.push([0.62, 'the commander not falling for her feint']);
+  if (t.gazeFaults) notes.push([Math.min(1, 0.55 * strictK), effectiveGazeRule() === 'eyes' ? 'the commander failing to meet her eyes when she looked up' : 'catching the commander staring at her face']);
+  if (t.interrupted + t.unprompted >= 2) notes.push([Math.min(1, 0.62 * strictK), 'the commander breaking her quiet repeatedly without cause']);
+  if (t.missed >= 2) notes.push([Math.min(1, 0.6 * strictK), 'the commander leaving her to handle things herself']);
+  if (t.askFaults >= 1) notes.push([Math.min(1, 0.48 * strictK), 'the commander breaking silence to ask instead of watching']);
+  if (t.quietKept >= 2 && t.interrupted === 0) notes.push([0.46, 'the commander knowing when to stay completely still']);
+  notes.sort((a, b) => b[0] - a[0]);
+  const told = notes.filter(([w], i) => (i === 0 ? w >= 0.5 : hash01(`rn|${G.id}|${i}`) < w)).slice(0, 2)
+    .map(([w, tx]) => (w > 0.7 ? `she will make a point of ${tx}` : `in passing, ${tx}`));
+  if (told.length) parts.push(`${told.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()));
+
+  // Body afterwards (no feelings, no pronouns)
+  const body = [];
+  if (t.gazeFaults || slips >= 2) body.push('the shoulders tight, the gaze kept low');
+  else body.push('the breathing even, the hands steady at the sides');
+  if (t.sharp >= 2) body.push('attention still sharp on every movement in the room');
+  parts.push(`Afterwards: ${body.join('; ')}.`);
+
+  // Only the commander knows
+  const totT = Math.max(1, t.faceTime + t.handsTime + t.awayTime);
+  const you = [
+    `gaze split: face ${Math.round(100 * t.faceTime / totT)} %, hands ${Math.round(100 * t.handsTime / totT)} %, away ${Math.round(100 * t.awayTime / totT)} %`,
+    `her personal tells this session — thinking: "${G.tells.busy.id}", waiting: "${G.tells.need.id}", impatience: "${G.tells.warn.id}"`,
+  ];
+  if (t.feintKept) you.push(`saw through ${times(t.feintKept)} a feint`);
+  if (t.gazeGood) you.push(`kept the right gaze through ${t.gazeGood} of her glances`);
+  return { her: parts.filter(Boolean).join(' '), you: `${you.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()) };
+}
+
+function summary() {
+  const d = digest(), t = G.tally;
+  $('#sumWords').textContent = d.her;
+  $('#sumYou').textContent = d.you;
+  $('#sumFacts').textContent = [
+    `activity ${S.activity} · frame ${S.frame} · style ${S.style} (gaze rule: ${effectiveGazeRule()}, ask: ${ST().ask}) · woman ${S.womanId}`,
+    `manner tempo ${S.manner.tempo} · intensity ${S.manner.intensity} · warmth ${S.manner.warmth} · order ${S.manner.order} · voice ${S.manner.voice} · ins ${S.ins} · comp ${S.comp} · mem ${S.mem}`,
+    `${G.t.toFixed(0)} s · sharp ${t.sharp} · ok ${t.ok} · late ${t.late} · quiet kept ${t.quietKept} · wrong ${t.wrong} · missed ${t.missed} · interrupted ${t.interrupted} (+${t.unprompted} unprompted) · feint kept ${t.feintKept} / baited ${t.baited}`,
+    `asks ${t.asks} (faults ${t.askFaults}) · glances ${t.glances} (good ${t.gazeGood}, faults ${t.gazeFaults})`,
+  ].join('\n');
+  $('#summary').style.display = 'block';
+}
+
+/* ======================================================================== canvas rendering (dust, attention reticle, glance subtle cue, zones) */
+const fx = $('#fx'), cx = fx.getContext('2d');
+const DUST = Array.from({ length: 24 }, (_, i) => ({ x: hash01(`dx|${i}`), y: hash01(`dy|${i}`), r: 0.7 + hash01(`dr|${i}`) * 1.4, vx: (hash01(`dvx|${i}`) - 0.5) * 0.008, vy: -0.003 - hash01(`dvy|${i}`) * 0.006, a: 0.08 + hash01(`da|${i}`) * 0.14 }));
+function size() { fx.width = innerWidth; fx.height = innerHeight; }
+size(); addEventListener('resize', size);
+
+function drawZones() {
+  const r = herRect(); if (!r) return;
+  if (MARK.on) {
+    for (const [kz, p] of Object.entries(MARK.pts)) {
+      const live = MARK.drag && kz === MARK.names[MARK.i];
+      const ex = live ? Math.max(6, MARK.drag.rx ?? 6) : p[2] !== undefined ? p[2] * r.h : 10;
+      const ey = live ? Math.max(6, MARK.drag.ry ?? 6) : p[3] !== undefined ? p[3] * r.h : ex;
+      const er = ((live ? MARK.drag.rot ?? 0 : p[4] ?? 0) * Math.PI) / 180;
+      cx.strokeStyle = kz === MARK.last && !live ? 'rgba(255,214,150,.9)' : 'rgba(216,228,255,.82)';
+      cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(r.x + p[0] * r.w, r.y + p[1] * r.h, ex, ey, er, 0, Math.PI * 2); cx.stroke();
+      cx.fillStyle = 'rgba(216,228,255,.85)'; cx.font = '12px "IBM Plex Mono"'; cx.fillText(kz, r.x + p[0] * r.w + 14, r.y + p[1] * r.h + 4);
+    }
+  } else if (S.showZones) {
+    const Z = zonesNow();
+    for (const [k, list] of Object.entries(Z)) for (const z of list) {
+      cx.strokeStyle = k === 'face' ? 'rgba(217,167,255,.55)' : 'rgba(242,201,138,.55)';
+      cx.lineWidth = 1.2; cx.beginPath(); cx.ellipse(z.x, z.y, z.rx, z.ry, z.rot ?? 0, 0, Math.PI * 2); cx.stroke();
+    }
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - (frame.last ?? now)) / 1000); frame.last = now;
+  step(dt);
+
+  const W = innerWidth, H = innerHeight;
+  const glancing = !!(G && G.glance);
+  const gazeCheck = !!(G && G.glance && G.t >= G.glance.checkAt);
+  const tens = G ? G.tension : 0;
+
+  // Sprite breathing, slight lift when she glances up, tiny parallax from gaze
+  const px = S.reduced ? 0 : ((ATT.x / W) - 0.5) * -10;
+  const py = S.reduced ? 0 : ((ATT.y / H) - 0.5) * -6;
+  for (const her of herLayers()) {
+    if (!her.naturalWidth) continue;
+    const h = H * 0.94, w = h * her.naturalWidth / her.naturalHeight;
+    her.style.width = `${w}px`; her.style.height = `${h}px`;
+    her.style.left = `${W * 0.05 + W / 2 - w / 2}px`; her.style.top = `${H * 0.05 + H * 1.02 - h}px`;
+    const breathe = S.reduced ? 1 : 1 + 0.0045 * Math.sin(now / 1200);
+    const lift = glancing ? (gazeCheck ? 0.022 : 0.01) : 0;
+    her.style.transform = `translate(${(px * 0.4).toFixed(1)}px, ${(py * 0.4).toFixed(1)}px) scale(${(breathe * (1 + lift)).toFixed(4)})`;
+    her.style.filter = `brightness(${(0.84 + (gazeCheck ? 0.09 : glancing ? 0.04 : 0)).toFixed(2)})`;
+  }
+  $('#world').style.transform = S.reduced ? 'none' : `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+  $('#tension').style.opacity = (0.65 * tens).toFixed(3);
+  $('#glanceWash').style.opacity = gazeCheck ? '0.9' : glancing ? '0.45' : '0';
+
+  if (G && G.phase === 'loop') {
+    const zw = G.zone === 'face' ? 'gaze · her face' : G.zone === 'hands' ? 'gaze · her hands' : 'gaze · eyes down';
+    $('#gazeWord').textContent = zw;
+  }
+
+  cx.clearRect(0, 0, W, H);
+  // Subtle floating dust in the quiet room light
+  if (!S.reduced) {
+    for (const d of DUST) {
+      d.x = (d.x + d.vx * dt + 1) % 1; d.y = (d.y + d.vy * dt + 1) % 1;
+      cx.fillStyle = `rgba(245,235,220,${(d.a * (0.6 + 0.4 * Math.sin(now / 1800 + d.x * 12))).toFixed(3)})`;
+      cx.beginPath(); cx.arc(d.x * W, d.y * H, d.r, 0, Math.PI * 2); cx.fill();
+    }
+  }
+
+  // Subtle face zone ring ONLY while she is glancing up and the commander's gaze is wrong
+  if (G && G.glance && G.t >= G.glance.checkAt) {
+    const gl = G.glance;
+    const bad = (gl.rule === 'down' && G.zone === 'face') || (gl.rule === 'eyes' && G.zone !== 'face');
+    if (bad) {
+      const Z = zonesNow();
+      const pulse = 0.5 + 0.5 * Math.sin(now / 180);
+      for (const z of Z.face) {
+        cx.strokeStyle = gl.rule === 'down' ? `rgba(255,140,150,${(0.22 + 0.28 * pulse).toFixed(3)})` : `rgba(217,167,255,${(0.22 + 0.28 * pulse).toFixed(3)})`;
+        cx.lineWidth = 1.4; cx.beginPath(); cx.ellipse(z.x, z.y, z.rx * 1.08, z.ry * 1.08, z.rot ?? 0, 0, Math.PI * 2); cx.stroke();
+      }
+    }
+  }
+
+  drawZones();
+
+  // Attention reticle (subtle, changes tint by zone)
+  if (!MARK.on) {
+    const zone = G && G.phase === 'loop' ? G.zone : zoneOfAttention();
+    const col = zone === 'face' ? '217,167,255' : zone === 'hands' ? '242,201,138' : '185,205,235';
+    const rr = zone === 'away' ? 14 : 18;
+    const ga = cx.createRadialGradient(ATT.x, ATT.y, rr * 0.35, ATT.x, ATT.y, rr * 1.9);
+    ga.addColorStop(0, `rgba(${col},0)`); ga.addColorStop(0.55, `rgba(${col},.11)`); ga.addColorStop(1, `rgba(${col},0)`);
+    cx.fillStyle = ga; cx.beginPath(); cx.arc(ATT.x, ATT.y, rr * 1.9, 0, Math.PI * 2); cx.fill();
+    cx.strokeStyle = `rgba(${col},.42)`; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(ATT.x, ATT.y, rr, 0, Math.PI * 2); cx.stroke();
+  }
+
+  stats();
+}
+
+function stats() {
+  if (!G) { $('#stats').textContent = '—'; return; }
+  const rows = [`${G.phase} · ${G.t.toFixed(0)} / ${S.len} s · gaze: ${G.zone} · woman: ${S.womanId}`];
+  if (S.showDbg) {
+    rows.push(`tells: busy=${G.tells.busy.id} · need=${G.tells.need.id} · warn=${G.tells.warn.id}`);
+    if (G.beat) rows.push(`beat #${G.beat.idx}: ${G.beat.kind} (${G.beat.need ? G.beat.need.action : 'wait'}) · ${G.beat.t.toFixed(1)} / ${G.beat.dur.toFixed(1)} s · st ${G.beat.stage}`);
+    else rows.push(`ambient · next beat in ${Math.max(0, G.nextBeatAt - G.t).toFixed(1)} s`);
+    if (G.glance) rows.push(`GLANCE (${G.glance.rule}) · ${G.t < G.glance.checkAt ? 'lifting' : 'CHECKING'}`);
+  }
+  $('#stats').textContent = rows.join('\n');
+}
+
+/* ======================================================================== input & panel */
+function setBackdrop(key) {
+  const url = ASSETS.bgs[key] ?? ASSETS.bgs.loc_quarters_commander;
+  $('#backdrop').style.backgroundImage = `url("${url}")`;
+  if ($('#bg').value !== key && ASSETS.bgs[key]) $('#bg').value = key;
+}
+function nextWoman() {
+  const n = (Number(S.womanId.replace(/\D/g, '')) || 1) + 1;
+  S.womanId = `w${n}`;
+  begin();
+}
+
+addEventListener('mousemove', (e) => { MOUSE.x = e.clientX; MOUSE.y = e.clientY; if (MARK.drag) markMove(e.clientX, e.clientY, e.shiftKey); });
+$('#stage').addEventListener('mousedown', (e) => { if (MARK.on && e.button === 0 && !e.target.closest('.card')) markDown(e.clientX, e.clientY); });
+addEventListener('mouseup', (e) => { if (e.button === 0 && MARK.drag) markUp(); });
+addEventListener('keydown', (e) => {
+  if (/^(input|textarea|select)$/i.test(e.target.tagName)) return;
+  if (MARK.on) { if (e.key === 'Escape') markCancel(); else if (e.key === 'Enter') markFinish(); return; }
+  if (e.key === 'Escape') { if (G && G.phase === 'loop') finish('stop'); return; }
+  if (e.key === 'h' || e.key === 'H') { $('#panel').classList.toggle('hidden'); return; }
+  if ((e.key === 'b' || e.key === 'B') && (!G || G.phase === 'done')) { $('#start').style.display = 'none'; begin(); return; }
+  if ((e.key === 'n' || e.key === 'N') && (!G || G.phase === 'done')) { $('#start').style.display = 'none'; nextWoman(); return; }
+  if (!G || G.phase !== 'loop') return;
+  if (e.key === 'a' || e.key === 'A') { askHer($('#actions [data-key="ask"]')); return; }
+  const idx = Number(e.key) - 1;
+  if (idx >= 0 && idx < ACT().actions.length) {
+    const a = ACT().actions[idx];
+    actOn(a.key, $(`#actions [data-key="${a.key}"]`));
+  }
 });
-</script></body></html>
+
+function opts(host, items, get, set) {
+  host.replaceChildren();
+  for (const it of items) {
+    const b = document.createElement('button'); b.className = 'opt' + (get() === it ? ' on' : ''); b.textContent = it;
+    b.onclick = () => { set(it); opts(host, items, get, set); };
+    host.appendChild(b);
+  }
+}
+const styleNote = () => { $('#styleNote').textContent = STYLE_NOTE[S.style]; };
+opts($('#styles'), Object.keys(STYLES), () => S.style, (v) => { S.style = v; styleNote(); }); styleNote();
+
+for (const [k, a] of Object.entries(ACTIVITIES)) { const o = document.createElement('option'); o.value = k; o.textContent = a.title; $('#actSel').appendChild(o); }
+$('#actSel').value = S.activity;
+$('#actSel').onchange = () => { S.activity = $('#actSel').value; setBackdrop(ACT().backdrop); if (G && G.phase === 'loop') begin(); };
+
+for (const k of Object.keys(ASSETS.bgs)) { const o = document.createElement('option'); o.value = k; o.textContent = k; $('#bg').appendChild(o); }
+$('#bg').onchange = () => setBackdrop($('#bg').value);
+setBackdrop(ACT().backdrop);
+
+$('#frameSel').onchange = () => { S.frame = $('#frameSel').value; };
+$('#len').oninput = () => { S.len = Number($('#len').value); $('#lenV').textContent = $('#len').value; };
+for (const [id, key] of [['mTempo', 'tempo'], ['mInt', 'intensity'], ['mWarm', 'warmth'], ['mOrd', 'order'], ['mVoice', 'voice']]) {
+  $(`#${id}`).oninput = () => { S.manner[key] = Number($(`#${id}`).value); $(`#${id}V`).textContent = $(`#${id}`).value; };
+}
+$('#ins').oninput = () => { S.ins = Number($('#ins').value); $('#insV').textContent = $('#ins').value; };
+$('#comp').oninput = () => { S.comp = Number($('#comp').value); $('#compV').textContent = $('#comp').value; };
+$('#mem').oninput = () => { S.mem = Number($('#mem').value); $('#memV').textContent = $('#mem').value; };
+$('#accent').oninput = () => document.documentElement.style.setProperty('--her', $('#accent').value);
+$('#sound').onchange = () => { S.sound = $('#sound').checked; if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
+$('#vol').oninput = () => { S.vol = Number($('#vol').value); if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
+$('#showZones').onchange = () => { S.showZones = $('#showZones').checked; };
+$('#showDbg').onchange = () => { S.showDbg = $('#showDbg').checked; };
+$('#reduced').checked = S.reduced;
+$('#reduced').onchange = () => { S.reduced = $('#reduced').checked; document.body.classList.toggle('reduced', S.reduced); };
+document.body.classList.toggle('reduced', S.reduced);
+
+$('#file').onchange = () => { const f = $('#file').files[0]; if (f) { ASSETS.her = URL.createObjectURL(f); FACEST = { label: null, src: null }; setFace('neutral'); } };
+$('#faceFiles').onchange = () => {
+  for (const f of $('#faceFiles').files) {
+    const name = f.name.toLowerCase(), label = LABELS.find((l) => name.startsWith(l));
+    if (!label || label === 'desire') continue;
+    (faces[label] ??= []).push(URL.createObjectURL(f));
+  }
+  const n = Object.keys(faces).length;
+  $('#faceNote').textContent = n ? `loaded ${n} labels: ${Object.keys(faces).join(', ')}` : 'no matching expression labels found';
+  FACEST = { label: null, src: null }; setFace('neutral');
+};
+$('#markZones').onclick = markStart;
+$('#clearZones').onclick = () => { ZONES = null; localStorage.removeItem('alius.proto.reading.zones'); $('#zoneNote').textContent = 'Zones cleared; defaults active.'; };
+$('#beginBtn').onclick = () => { $('#start').style.display = 'none'; begin(); };
+$('#newWomanBtn').onclick = () => { $('#start').style.display = 'none'; nextWoman(); };
+$('#stopBtn').onclick = () => finish('stop');
+$('#stopPill').onclick = () => finish('stop');
+$('#again').onclick = begin;
+$('#againNew').onclick = nextWoman;
+$('#go').onclick = () => { $('#start').style.display = 'none'; begin(); };
+$('#goMark').onclick = () => { $('#start').style.display = 'none'; markStart(); };
+
+/* init sprite & test hooks */
+setFace('neutral');
+requestAnimationFrame(frame);
+window.__S = S;
+window.__G = () => G;
+</script>
+</body>
+</html>
