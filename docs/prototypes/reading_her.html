@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alius · Reading her</title>
+<style>
+@font-face { font-family:Inter; src:url("%%ASSET:fonts/inter-400.woff2%%") }
+@font-face { font-family:Plex; src:url("%%ASSET:fonts/ibm-plex-mono-400.woff2%%") }
+* { box-sizing:border-box }
+body { margin:0; color:#f0e9dc; background:#171817; font:16px Inter,sans-serif }
+main { min-height:100vh; display:grid; grid-template-rows:minmax(260px,1fr) auto; position:relative; isolation:isolate }
+main::before { content:""; position:absolute; inset:0; z-index:-2; background:linear-gradient(0deg,#151817 12%,transparent 85%),url("%%ASSET:content/core/art/backdrops/quarters_2.webp%%") center/cover }
+.portrait { position:absolute; top:6%; right:8%; width:40%; height:70%; object-fit:contain; object-position:center bottom; z-index:-1; mask-image:linear-gradient(black 65%,transparent) }
+header,article { padding:clamp(20px,5vw,64px) }
+h1 { margin:.3em 0; font:normal clamp(30px,5vw,64px) Georgia,serif }
+small,h2 { font:13px Plex,monospace; letter-spacing:.08em; color:#d7bd8c }
+article { background:linear-gradient(transparent,#151817 24%); padding-top:50px }
+#observations { line-height:1.55; max-width:60ch; min-height:7em }
+p { margin:.45em 0 }
+button { font:inherit; padding:.75em 1em; margin:4px 4px 4px 0; background:#262c28; color:inherit; border:1px solid #7e806d; cursor:pointer }
+button:hover,button:focus-visible { background:#425049 }
+#reaction { font:italic 22px Georgia,serif }
+</style>
+</head>
+<body><main>
+<img class="portrait" src="%%SPRITE%%" alt="">
+<header><small>ALIUS / QUARTERS</small><h1>Reading her</h1></header>
+<article><h2 id="place"></h2>
+<div id="observations" aria-live="polite"></div>
+<div id="choices" aria-label="Actions"></div>
+<p id="reaction" aria-live="polite"></p>
+<section id="report" hidden><h2>SCENE DIGEST</h2><p></p></section>
+<button id="next" hidden>Next silence</button>
+</article></main>
+<script>
+// Round one. Each desk scene uses the same objects and available actions.
+const scenes = [
+  { cues:['She turns the empty cup by its rim.', 'Her eyes follow the cup towards the pot.', 'She leaves her pencil on the page and slides the cup across.'],
+    action:'cup', request:'A refill, please.', right:'She takes a sip and carries on reading.', wait:'After a while she fills the cup herself.', aim:'wanted her cup filled' },
+  { cues:['She lays her pencil across the unsigned page.', 'Her gaze goes to the folder under the cup.', 'She holds the page up beside it, comparing the two.'],
+    action:'folder', request:'Pass me the original.', right:'She opens the folder and checks the signature.', wait:'She reaches across for the original herself.', aim:'needed the original from the folder' },
+  { cues:['She turns the cup over on its saucer.', 'Her gaze lingers on one line of the report.', 'She draws a finger down the margin and starts the line again.'],
+    action:'wait', request:'Give me a moment with this.', right:'At last she marks the line. “There. Now we can talk.”', wait:'', aim:'wanted quiet to finish reading' }
+];
+const labels = {cup:'Fill the cup', folder:'Pass the folder', ask:'Ask her', wait:'Wait quietly'};
+const $ = id => document.getElementById(id);
+let order = [], index = 0, scene, asked, finished, timer, cue;
+let record = [];
+function reveal() {
+  const line = document.createElement('p');
+  line.textContent = scene.cues[cue++];
+  $('observations').append(line);
+  if (cue < scene.cues.length) timer = setTimeout(reveal, 1500);
+}
+function begin() {
+  clearTimeout(timer);
+  if (!order.length || index === order.length) {
+    order = [...scenes];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i],order[j]] = [order[j],order[i]];
+    }
+    index = 0;
+    record = [];
+  }
+  scene = order[index++]; asked = finished = false; cue = 0;
+  $('place').textContent = 'AT HER DESK';
+  $('choices').replaceChildren(); $('observations').replaceChildren();
+  $('reaction').textContent = ''; $('report').hidden = $('next').hidden = true;
+  for (const [key,label] of Object.entries(labels)) {
+    const button = document.createElement('button');
+    button.textContent = label; button.onclick = () => choose(key, button);
+    $('choices').append(button);
+  }
+  reveal();
+}
+function choose(key, button) {
+  if (finished) return;
+  clearTimeout(timer);
+  if (key === 'ask') {
+    asked = true; button.disabled = true;
+    $('reaction').textContent = '“' + scene.request + '”';
+    return;
+  }
+  finished = true;
+  const right = key === scene.action;
+  $('reaction').textContent = right ? scene.right : key === 'wait' ? scene.wait :
+    key === 'cup' ? 'She covers the cup with her palm. “Leave that.”' : 'She pushes the folder back. “Leave it there.”';
+  record.push('She ' + scene.aim + '. ' + (asked ? 'The commander asked first, then ' :
+    'Without asking, the commander ') + ({cup:'reached for the pot.',folder:'offered the folder.',wait:'waited.'})[key]
+    + (right ? ' It was what she wanted.' : ' She had to correct the misunderstanding.'));
+  $('choices').replaceChildren();
+  $('report').hidden = index < order.length;
+  if (!$('report').hidden) $('report').querySelector('p').textContent = record.join(' ');
+  $('next').textContent = index === order.length ? 'Play again' : 'Next silence';
+  $('next').hidden = false; $('next').focus();
+}
+$('next').onclick = begin;
+begin();
+</script></body></html>

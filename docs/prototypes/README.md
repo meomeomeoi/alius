@@ -901,3 +901,11 @@ Approved by the author on 2026-11-23 (the face-up view as first built; the face-
 - The level is a UI judgement: the instrument sends the engine's `hold` input only on a beat that was held and level. Decide whether "level" is reported as its own input.
 - The telegraph's lead time per style is new (the engine plans the shift beat, not its warning).
 - With the engine's numbers the strength lasts about 20 s without the commander's own shifts: resting under her attention is the game's decision, by design or a tuning question.
+
+## The edge (P16c)
+
+The author approved rounds 1–6 of `edge.html` on 2026-11-29. Run `npm run proto -- edge`. The defaults are the reference for side-by-side review.
+
+**Copy into the port.** Preserve the timing and tuning tables, `intentOf`, `planBuild`, `herStep`, `step`, `ask`, `startCount`, `herEnd` and `over` together. Preserve the attention zones, the look window and grace, marked face and hand geometry, the wear across days, the visible level, face changes, audio cues and the digest (`bodyAfter`, `digest`). Compare starts, answers and endings at the same style, wear and seed.
+
+**Prototype wiring.** The tuning panel, local art picker and simulated day changes are for preview. The port reads the scene state and art through the extension and exposes the prototype's fit and marker in SYS › STAGE (P16c ruling 1).
