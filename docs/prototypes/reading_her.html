@@ -5,34 +5,94 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alius · Reading her</title>
 <style>
-@font-face { font-family:Inter; src:url("%%ASSET:fonts/inter-400.woff2%%") }
-@font-face { font-family:Plex; src:url("%%ASSET:fonts/ibm-plex-mono-400.woff2%%") }
-* { box-sizing:border-box }
-body { margin:0; color:#f0e9dc; background:#171817; font:16px Inter,sans-serif }
-main { min-height:100vh; display:grid; grid-template-rows:minmax(260px,1fr) auto; position:relative; isolation:isolate }
-main::before { content:""; position:absolute; inset:0; z-index:-2; background:linear-gradient(0deg,#151817 12%,transparent 85%),url("%%ASSET:content/core/art/backdrops/quarters_2.webp%%") center/cover }
-.portrait { position:absolute; top:6%; right:8%; width:40%; height:70%; object-fit:contain; object-position:center bottom; z-index:-1; mask-image:linear-gradient(black 65%,transparent) }
-header,article { padding:clamp(20px,5vw,64px) }
-h1 { margin:.3em 0; font:normal clamp(30px,5vw,64px) Georgia,serif }
-small,h2 { font:13px Plex,monospace; letter-spacing:.08em; color:#d7bd8c }
-article { background:linear-gradient(transparent,#151817 24%); padding-top:50px }
-#observations { line-height:1.55; max-width:60ch; min-height:7em }
-p { margin:.45em 0 }
-button { font:inherit; padding:.75em 1em; margin:4px 4px 4px 0; background:#262c28; color:inherit; border:1px solid #7e806d; cursor:pointer }
-button:hover,button:focus-visible { background:#425049 }
-#reaction { font:italic 22px Georgia,serif }
+@font-face { font-family: "Caveat"; src: url("%%ASSET:fonts/hand-caveat-400.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 300; src: url("%%ASSET:fonts/inter-300.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url("%%ASSET:fonts/inter-400.woff2%%") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("%%ASSET:fonts/ibm-plex-mono-400.woff2%%") format("woff2"); }
+:root { --her: #e7b5ff; --cmd: #3b97ff; --glass: rgba(14, 12, 20, 0.62); --line: rgba(255, 255, 255, 0.12); --ink: #ece8f2; --dim: rgba(236, 232, 242, 0.55); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink); font-family: Inter, system-ui, sans-serif; font-weight: 300; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+#world { position: absolute; inset: -4%; }
+#backdrop { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(5px) brightness(.5); }
+.her { position: absolute; left: 0; top: 0; user-select: none; -webkit-user-drag: none; transition-property: opacity; transition-timing-function: ease; }
+#vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 45% 50%, transparent 45%, rgba(0,0,0,.78) 100%); }
+/* her hand: letter by letter (debate.html's) */
+#hand { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.her-line { position: absolute; left: 57vw; transform: translateX(-50%); width: min(640px, 40vw); text-align: center; font: 36px Caveat, cursive; color: var(--her); line-height: 1.05;
+  text-shadow: 0 0 2px rgba(0,0,0,.9), 0 0 14px rgba(0,0,0,.85); transition: opacity .6s; }
+.her-line.gone { opacity: 0; }
+.her-line .ch { opacity: 0; animation: chIn 90ms ease-out forwards; animation-delay: var(--d); }
+@keyframes chIn { from { opacity: 0; filter: blur(1.5px); } to { opacity: 1; filter: none; } }
+body.reduced .her-line .ch { animation: none; opacity: 1; }
+#tiles { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: none; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(1100px, 80vw); }
+#tiles .tile { padding: 10px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--cmd) 45%, transparent); background: rgba(14,12,20,.78); backdrop-filter: blur(8px);
+  font: 15px "IBM Plex Mono", monospace; color: var(--ink); cursor: pointer; transition: transform .12s, opacity .2s, background .2s; user-select: none; }
+#tiles .tile:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--cmd) 22%, rgba(14,12,20,.8)); }
+#tiles .tile.used { opacity: .25; pointer-events: none; }
+#reply { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%); width: min(980px, 58vw); font-size: 18px; line-height: 1.5; text-align: center; text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 18px rgba(0,0,0,.7); }
+#reply .act { font-style: italic; color: var(--dim); }
+/* the digest: what the scene that follows is told (P16c ruling 5), shown in the prototype (round 3, author) */
+#digest { position: absolute; left: 50%; transform: translateX(-50%); bottom: 30px; width: min(760px, 60vw); padding: 14px 18px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); display: none; }
+#digest .t { font: 10px "IBM Plex Mono", monospace; letter-spacing: .16em; color: var(--dim); margin-bottom: 8px; }
+#digest .b { font: 14.5px/1.5 Inter, sans-serif; color: var(--ink); }
+/* ---------- prototype only ---------- */
+#panel { position: fixed; top: 14px; left: 14px; width: 320px; max-height: 72vh; overflow: auto; padding: 14px 16px; border-radius: 14px; z-index: 50; background: rgba(10, 10, 14, .9); border: 1px solid var(--line); font: 12px "IBM Plex Mono", monospace; color: #cfcbe0; }
+#panel.hidden { display: none; }
+#panel h4 { margin: 12px 0 6px; font-weight: 400; color: #8d88a6; font-variant: small-caps; letter-spacing: .08em; }
+#panel h4:first-child { margin-top: 0; }
+#panel .row { display: flex; flex-wrap: wrap; gap: 4px; }
+#panel button.opt { padding: 4px 8px; border-radius: 10px; border: 1px solid #3a3650; background: #17151f; color: #cfcbe0; font: 12px "IBM Plex Mono", monospace; cursor: pointer; }
+#panel button.opt.on { background: #3b3360; border-color: #8a7fd0; color: #fff; }
+#panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 60; background: rgba(0,0,0,.4); }
+#start .box { width: 620px; padding: 26px 30px; border-radius: 18px; background: rgba(12, 11, 18, .9); border: 1px solid var(--line); line-height: 1.6; font-size: 15px; }
+#start .box h2 { margin: 0 0 8px; font: 15px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .12em; color: #a9a3c7; }
+.btn { display: inline-block; margin-top: 12px; padding: 9px 18px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); font: 14px Inter, sans-serif; cursor: pointer; }
+
+#backdrop { background-image:url("%%ASSET:content/core/art/backdrops/quarters_2.webp%%"); }
+#her { left:50%; top:auto; bottom:0; transform:translateX(-50%); height:94%; max-width:100%; object-fit:contain; }
+#reply { pointer-events:none; }
+#reply p { margin:.3em 0; }
+#hand { display:grid; align-items:center; }
+.her-line { position:relative; margin:0; }
+#tiles { display:flex; }
+#digest { bottom:105px; }
+#digest:not([hidden]) { display:block; max-height:35vh; overflow:auto; }
+[hidden] { display:none !important; }
+#panel { width:220px; }
+#panelToggle { position:fixed; left:14px; top:14px; z-index:51; margin:0; }
+#start .box { max-width:calc(100% - 32px); }
+.tile:disabled { opacity:.4; }
+@media (max-width:850px) {
+  #reply { top:12vh; width:90vw; }
+  .her-line { left:50%; width:86vw; }
+  #tiles { width:94vw; bottom:18px; }
+  #digest { width:92vw; }
+}
 </style>
-</head>
-<body><main>
-<img class="portrait" src="%%SPRITE%%" alt="">
-<header><small>ALIUS / QUARTERS</small><h1>Reading her</h1></header>
-<article><h2 id="place"></h2>
-<div id="observations" aria-live="polite"></div>
-<div id="choices" aria-label="Actions"></div>
-<p id="reaction" aria-live="polite"></p>
-<section id="report" hidden><h2>SCENE DIGEST</h2><p></p></section>
-<button id="next" hidden>Next silence</button>
-</article></main>
+</head><body>
+<main id="stage">
+  <div id="world"><div id="backdrop"></div><img class="her" id="her" src="%%SPRITE%%" alt="" draggable="false"></div>
+  <div id="vig"></div>
+  <div id="reply" aria-live="polite"></div>
+  <div id="hand"><p id="reaction" class="her-line" aria-live="polite"></p></div>
+  <section id="digest" hidden><div class="t">THE DIGEST · FOR THE SCENE THAT FOLLOWS</div><div class="b"></div></section>
+  <div id="tiles"><div id="choices" style="display:contents"></div><button id="next" class="tile" hidden>Next silence</button></div>
+</main>
+<aside id="panel" class="hidden">
+  <h4>reading her</h4>
+  <div class="row"><button class="opt" id="restart">begin (B)</button><button class="opt" id="hide">hide (H)</button></div>
+  <h4>her look</h4>
+  <label>sprite <input type="file" id="file" accept="image/*" style="width:148px"></label>
+  <label><input type="checkbox" id="reduced"> reduced motion</label>
+</aside>
+<button id="panelToggle" class="btn" aria-controls="panel">settings (H)</button>
+<div id="start"><div class="box">
+  <h2>reading her · prototype · round 2</h2>
+  She falls silent at her desk. Watch her hands and where she looks. Act when you think you understand, ask her, or wait quietly.
+  <div><button class="btn" id="go" autofocus>begin</button></div>
+</div></div>
 <script>
 // Round one. Each desk scene uses the same objects and available actions.
 const scenes = [
@@ -50,7 +110,7 @@ let record = [];
 function reveal() {
   const line = document.createElement('p');
   line.textContent = scene.cues[cue++];
-  $('observations').append(line);
+  $('reply').append(line);
   if (cue < scene.cues.length) timer = setTimeout(reveal, 1500);
 }
 function begin() {
@@ -65,12 +125,11 @@ function begin() {
     record = [];
   }
   scene = order[index++]; asked = finished = false; cue = 0;
-  $('place').textContent = 'AT HER DESK';
-  $('choices').replaceChildren(); $('observations').replaceChildren();
-  $('reaction').textContent = ''; $('report').hidden = $('next').hidden = true;
+  $('choices').replaceChildren(); $('reply').replaceChildren();
+  $('reaction').textContent = ''; $('digest').hidden = $('next').hidden = true;
   for (const [key,label] of Object.entries(labels)) {
     const button = document.createElement('button');
-    button.textContent = label; button.onclick = () => choose(key, button);
+    button.className = 'tile'; button.textContent = label; button.onclick = () => choose(key, button);
     $('choices').append(button);
   }
   reveal();
@@ -80,22 +139,64 @@ function choose(key, button) {
   clearTimeout(timer);
   if (key === 'ask') {
     asked = true; button.disabled = true;
-    $('reaction').textContent = '“' + scene.request + '”';
+    speak(scene.request);
     return;
   }
   finished = true;
   const right = key === scene.action;
-  $('reaction').textContent = right ? scene.right : key === 'wait' ? scene.wait :
+  const outcome = right ? scene.right : key === 'wait' ? scene.wait :
     key === 'cup' ? 'She covers the cup with her palm. “Leave that.”' : 'She pushes the folder back. “Leave it there.”';
+  const [action, words] = outcome.split('“');
+  const narration = document.createElement('p');
+  narration.className = 'act';
+  narration.textContent = action.trim();
+  $('reply').append(narration);
+  speak(words ? words.replace('”','') : '');
   record.push('She ' + scene.aim + '. ' + (asked ? 'The commander asked first, then ' :
     'Without asking, the commander ') + ({cup:'reached for the pot.',folder:'offered the folder.',wait:'waited.'})[key]
     + (right ? ' It was what she wanted.' : ' She had to correct the misunderstanding.'));
   $('choices').replaceChildren();
-  $('report').hidden = index < order.length;
-  if (!$('report').hidden) $('report').querySelector('p').textContent = record.join(' ');
+  $('digest').hidden = index < order.length;
+  if (!$('digest').hidden) $('digest').querySelector('.b').textContent = record.join(' ');
   $('next').textContent = index === order.length ? 'Play again' : 'Next silence';
   $('next').hidden = false; $('next').focus();
 }
 $('next').onclick = begin;
-begin();
+function speak(words) {
+  $('reaction').replaceChildren();
+  for (const [i,ch] of Array.from(words).entries()) {
+    const span = document.createElement('span');
+    span.className = 'ch';
+    span.style.setProperty('--d', (i * 22) + 'ms');
+    span.textContent = ch;
+    $('reaction').append(span);
+  }
+}
+function startGame() {
+  $('start').hidden = true;
+  order = [];
+  begin();
+  $('choices').firstChild.focus();
+}
+function togglePanel() {
+  const hidden = $('panel').classList.toggle('hidden');
+  $('panelToggle').hidden = !hidden;
+  (hidden ? $('panelToggle') : $('hide')).focus();
+}
+$('go').onclick = $('restart').onclick = startGame;
+$('panelToggle').onclick = $('hide').onclick = togglePanel;
+$('file').onchange = () => {
+  const file = $('file').files[0];
+  if (!file) return;
+  if ($('her').src.startsWith('blob:')) URL.revokeObjectURL($('her').src);
+  $('her').src = URL.createObjectURL(file);
+};
+$('reduced').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('reduced').onchange = () => document.body.classList.toggle('reduced', $('reduced').checked);
+$('reduced').onchange();
+document.addEventListener('keydown', event => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input')) return;
+  if (event.key.toLowerCase() === 'b') startGame();
+  if (event.key.toLowerCase() === 'h' && $('start').hidden) togglePanel();
+});
 </script></body></html>
