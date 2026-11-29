@@ -254,7 +254,6 @@ const SAMPLE_URLS = {
   soft1: '%%ASSET:docs/prototypes/assets/ha/soft1.ogg%%',
   soft2: '%%ASSET:docs/prototypes/assets/ha/soft2.ogg%%',
   click: '%%ASSET:docs/prototypes/assets/ha/click.ogg%%',
-  breath: '%%ASSET:docs/prototypes/assets/breath-in-out.mp3%%',
 };
 const $ = (s) => document.querySelector(s);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -272,20 +271,20 @@ const rand = (a, b) => a + Math.random() * (b - a);
    - busy: what she does while deep in thought (DO NOT INTERRUPT)
    - need: her earliest subtle tic when she expects the commander to anticipate something
    - warn: what shows her patience running out (late window or growing annoyance)
-   None of these are labelled with a hint in play; the player reads *her* by watching what follows them. */
+   None of these are labelled with a hint in play; the player reads *her* by watching what follows them. No vocal/sigh audio (characters have no voice yet). */
 const TELL_POOLS = {
   busy: [
     { id: 'chin', zone: 'face', cue: 'She rests her chin on her knuckles and stares straight through the work.', recall: 'Chin on knuckles — she is working something out. Leave her be.', snd: 'soft1' },
-    { id: 'bridge', zone: 'face', cue: 'Two fingers press the bridge of her nose. Her breathing slows.', recall: 'Two fingers at the bridge of her nose — thinking, not asking.', snd: 'cloth1' },
+    { id: 'bridge', zone: 'face', cue: 'Two fingers press the bridge of her nose. Her posture goes completely still.', recall: 'Two fingers at the bridge of her nose — thinking, not asking.', snd: 'cloth1' },
     { id: 'tap2', zone: 'hands', cue: 'Her fingers tap twice against the edge, then fall still.', recall: 'Two slow taps — her thinking habit, not a summons.', snd: 'wood1' },
-    { id: 'hum', zone: 'face', cue: 'A low, absent hum catches in her throat while her eyes trace a detail.', recall: 'That quiet hum means she is deep in her own head.', snd: 'soft2' },
+    { id: 'temple', zone: 'face', cue: 'Two fingertips rest lightly against her temple while her eyes trace a detail.', recall: 'Fingertips at her temple — she is deep in her own head.', snd: 'cloth2' },
     { id: 'lip', zone: 'face', cue: 'The corner of her mouth pulls inward as she weighs something silently.', recall: 'Her mouth tightens like that when she wants quiet, not hands.', snd: 'cloth2' },
   ],
   need: [
-    { id: 'exhale', zone: 'face', cue: 'A single quiet exhale through her nose; her posture barely shifts.', recall: 'That quiet exhale — she expects movement without a word.', snd: 'breath' },
+    { id: 'wrist', zone: 'hands', cue: 'She turns her wrist slightly, palm opening a fraction beside the work.', recall: 'That slight turn of her wrist — she expects movement without a word.', snd: 'cloth2' },
     { id: 'tilt', zone: 'face', cue: 'Her head tilts a fraction to one side, eyes still on what she is doing.', recall: 'That slight tilt of her head means she is waiting on you.', snd: 'cloth3' },
     { id: 'hover', zone: 'hands', cue: 'Her hand pauses half an inch above the surface and stays there.', recall: 'Her hand hovering like that — she is leaving room for you to act.', snd: 'soft1' },
-    { id: 'tongue', zone: 'face', cue: 'One soft click of her tongue against her teeth, barely audible.', recall: 'That soft click of her tongue — she wants something handled.', snd: 'click' },
+    { id: 'thumb', zone: 'hands', cue: 'Her thumb brushes once across her knuckles, slow and deliberate.', recall: 'That slow brush of her thumb — she wants something handled.', snd: 'cloth4' },
     { id: 'shoulders', zone: 'hands', cue: 'She settles back an inch, her shoulders dropping as her rhythm breaks.', recall: 'Settling back like that is her quiet cue that it is your turn.', snd: 'creak1' },
   ],
   warn: [
@@ -406,7 +405,7 @@ const ACTIVITIES = {
     opening: 'She drops into her chair after a long run, kit unbuckled beside her, dusty boots still laced. The room is dim and quiet.',
     ambient: [
       { snd: 'cloth', cue: 'Her jacket shifts against the chair back with a tired rustle.', zone: 'room' },
-      { snd: 'breath', cue: 'A long, slow exhale leaves her in the dim light.', zone: 'face' },
+      { snd: 'cloth', cue: 'She sinks a fraction deeper into the chair back in the dim light.', zone: 'room' },
       { snd: 'creak', cue: 'The chair frame groans softly as she stretches one leg.', zone: 'room' },
       { snd: 'soft', cue: 'She rolls one shoulder back, working out the stiffness.', zone: 'hands' },
     ],
@@ -901,7 +900,6 @@ const SFX = {
     if (kind === 'wood' || kind === 'wood1' || kind === 'wood2') return play(kind === 'wood' ? pick(['wood1', 'wood2']) : kind, { g: 0.38, pan: p });
     if (kind === 'step') return play(pick(['step_w0', 'step_w1']), { g: 0.4, pan: p });
     if (kind === 'soft' || kind === 'soft1' || kind === 'soft2') return play(kind === 'soft' ? pick(['soft1', 'soft2']) : kind, { g: 0.3, pan: p });
-    if (kind === 'breath') return play('breath', { g: 0.16, rate: rand(0.9, 1.08), offset: 2.0, dur: 1.3, lp: 2200, pan: p });
     if (kind === 'pour') return play('pour', { g: 0.4, pan: p, dur: 1.5 });
     if (kind === 'pencil_write') return play('pencil_write', { g: 0.24, pan: p, rate: rand(0.95, 1.05), dur: 1.7 });
     if (kind === 'pencil_erase') return play('pencil_erase', { g: 0.26, pan: p, rate: rand(0.95, 1.05), dur: 1.1 });
