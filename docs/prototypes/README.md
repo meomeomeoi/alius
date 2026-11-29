@@ -82,7 +82,45 @@ npm run proto -- debate_throne
 npm run proto -- briefing
 ```
 
+```bash
+npm run proto -- edge
+```
+
+```bash
+npm run proto -- reading_her
+```
+
 Each writes `.superpowers/prototypes/<name>.html` (ignored by git): one self-contained page with the fonts, backdrops and a placeholder sprite (`tests/fixtures/layout/sprite.svg`). `--sprite <file>` uses any local sprite; **never commit the author's art**. Open the page in Chromium. `H` hides the panel; `window.__S` (settings), `window.__G()` (state) and `window.__forceO` (force the opening, 0–1, `null` to release) exist for screenshots and tests. **Audio note (author, 2026-11-29):** `breath-in-out.mp3` is **only the commander's breath** (for `saturation`, `breath`, `edge`, `slap`, etc.); never play sighs or vocal audio for a soldier — characters have no voice yet (a future bark system with personal voices comes later).
+
+## `reading_her.html` — reading her: silent attendance and mood reading (P16b §6.8; P15 §15.8 `her_silence`; P16c ruling 23)
+
+*To be ported in P16c with its stage setup (P16c ruling 1): the live instrument for `her_silence` / silent attendance (`reading_reports`, `refilling`, `ignoring` and other quiet activities), paired with one pre-game structured LLM activity call before the first beat, checked by its `fidelity.json`.*
+
+Approved by the author on 2026-11-29 after rebuilt rounds 1–2. The defaults of the file are the approved state. Run it with `npm run proto -- reading_her`; it uses non-vocal CC0 foley from `docs/prototypes/assets/ha/` (`pencil_write`, `pencil_erase`, `page1–4`, `mug1–2`, `glass1–2`, `pour`, `cloth1–4`, `creak1–3`, `metal_click`, `metal_latch`, `metal_light`, `wood1–2`, `belt`, `pda_msg`, `step_w0–1`, `door_close1`, `soft1–2`, `click`; **no `breath-in-out.mp3`** — characters have no voice yet).
+
+**Copy it, do not rebuild it (author, P16c ruling 6).** The port pastes `reading_her.html`'s functions and tables word for word and changes only the wiring (the pre-generated activity from the engine, her `expectations.tells` and pair `memory`, the scene's layers and art slots, her face through the stage, the settings). The review compares the port with the prototype side by side at the same settings; a difference is a defect of the port.
+
+### Normative (port exactly)
+
+- **The tables and numbers** (copy them as they are): `STYLES` (all 12 styles: `win`, `gap`, `glance`, `gaze`, `ask`, `feint`, `quiet`, `sparse`, `retry`, `talk`), `FICTION_PER_SEC` (`reports` 0.45, `unwind` 0.4, `gear` 0.38, `ready` 0.15), `FACE` and `FACE_STYLE` (SillyTavern labels, never `desire`), `AIM`, `BREAKERS`, `TELL_POOLS` (as the structural fallback / taxonomy for her three personal tells: `busy`, `need`, `warn`).
+- **Gaze and zones** (`zoneRadii`, `inEllipse`, `zonesNow`, `zoneOfAttention`, `effectiveGazeRule`, `startGlance`, `stepGlance`, `step`): mouse = gaze (`ATT` spring, `54 + 4 × composure` stiffness, `12 + 0.6 × composure` damping) over marked `face`, `hands` and optional `hands2` ellipses (the exact marker of `edge.html` / foot service). Looking at `hands` catches early object/gesture cues; looking at `face` catches micro-expressions and facial cues (including mid-beat live reveals when moving the gaze there); `away` keeps eyes down. When she glances up: `down` styles (`regal`, `cold`, `cruel`, `vindictive`, `ritual`, `drill` in dynamic) fault a gaze left on her face; `eyes` styles (`possessive`, `obsessive`) fault a gaze elsewhere; `equal` is always `free`. Prolonged unbroken staring without a glance also triggers a remark/fault. `stageZone` preserves the stage gaze when clicking the bottom action bar with the mouse.
+- **Live session flow** (`tempoK`, `winSec`, `gapSec`, `planBeat`, `stepBeat`, `closeBeat`, `actOn`, `askHer`): continuous real-time session with ambient work sounds and routine lines between opportunities; no meter or countdown is shown (P15 §15.8). Opportunities are hashed (`fnv1a` + `fmix`): **real needs** (3 progressive stages: early personal `need` tell + gaze-sharpened cue → clear context + facial micro-expression → late `warn` tell → expired miss), **concentration pauses** (`quiet` + personal `busy` tell: staying still succeeds, acting interrupts), and **feints** (bait cue + face; acting before `baitEnd` is baited; holding through reveals the real need). Acting during pure ambient quiet is an unprompted interruption. **Ask her (`A`)** resolves by style (`plain`, `hint`, `silent`, `form` requiring eyes down, `attention` requiring eyes on face, `evidence`, `penalty`; always `plain` at `equal`). `affectionate` grants one retry on a wrong action.
+- **Collision-free cues and stage** (`flankX`, `idealY`, `activeSenseBoxes`, `placeSense`, `sense`, `say`, `frame`, `setFace`/`showFace`): sensory lines place on alternating left/right flanks beside her sprite (never covering her face), measuring real DOM boxes with margin so two lines never overlap (fading the oldest if both flanks saturate). Sprite framed at `0.94 H`, breathing, lifting slightly on glances, gentle gaze parallax, subtle floating dust motes, crossfading expression layers, `Caveat` write-on only when she speaks.
+- **Digest and fiction time** (`fictionMin`, `fictionClock`, `digest`, P16c ruling 5): reports activity, fiction time (`patClock` format), reads/slips/quiet/feints/asks/gaze faults, judgment against her expectation, her aim by style and whether she got it, at most two weighted notable things (hashed via `hash01`, zero rng draw), and the commander's body afterwards (no feelings, no pronouns).
+
+### Prototype only (do not port as is)
+
+- The panel (activity, length, frame, style, manner, commander sliders, look/face pickers, zone marker controls, `showDbg`), start overlay, summary card's `prototype facts` / `only the commander knows` draft sections, `S.womanId` / `nextWoman()`, `window.__S` / `__G`.
+- `ACTIVITIES` (the four desk/unwind/gear/ready stand-ins) and `LINES`' texts: the extension's pre-game structured LLM call generates the activity, objects, opportunities and lines (with local prepared fallback if unavailable); `TELL_POOLS` are replaced/filtered by her profile's `expectations.tells`.
+- `Math.random()` only varies sound pitch/pan and handwriting jitter (port as is); every game pick is a hash.
+
+### Open engine questions (decide in the plan)
+
+- **Pre-game structured activity call:** new P14 site (e.g. `reading.activity`), run before the first beat so the model never blocks during play; validate that every opportunity is solvable from observable distinctions, intended actions exist, and every offered action has an outcome; keep intended actions private until resolution; fall back to prepared local activities on invalid/unavailable output; decide production profile default (main vs mechanic + user fallback setting).
+- **Personal tells & memory:** bind her three personal tells to `Unit.expectations.tells` (P15 §15.3) and reveal a tell as a known fact once observed/learned; `Relation.craft.memory` drives the quiet `#feel` recall.
+- **Engine outcome & craft XP:** awards XP to `composure` and `memory` via `addCraftXp`; gaze/interrupt/ask faults feed her discipline/offence and Regard by style and frame; fiction time feeds records/stats where applicable; digest passes to the scene through P16c ruling 5.
+- **SYS › STAGE setup (P16c ruling 1):** expose the `face` / `hands` / `hands2` zone marker (shared with `edge.html`'s `face` / `hand` / `hand2`) and CHECK preview on a `demo.ts` builder.
+- **Memory check:** newly revealed personal tells write facts read through `Knowledge`; a notably sharp session or repeated faults feed her reading/discipline (which writes its own facts); individual beats, ambient cues and glances are bookkeeping.
 
 ## Her mental superiority: `briefing.html`, `debate.html`, `debate_throne.html` (P16c ruling 20; the design: `docs/drafts/2026-11-28-debate.md`)
 
