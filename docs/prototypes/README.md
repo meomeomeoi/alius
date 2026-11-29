@@ -82,7 +82,7 @@ npm run proto -- debate_throne
 npm run proto -- briefing
 ```
 
-Each writes `.superpowers/prototypes/<name>.html` (ignored by git): one self-contained page with the fonts, backdrops and a placeholder sprite (`tests/fixtures/layout/sprite.svg`). `--sprite <file>` uses any local sprite; **never commit the author's art**. Open the page in Chromium. `H` hides the panel; `window.__S` (settings), `window.__G()` (state) and `window.__forceO` (force the opening, 0–1, `null` to release) exist for screenshots and tests.
+Each writes `.superpowers/prototypes/<name>.html` (ignored by git): one self-contained page with the fonts, backdrops and a placeholder sprite (`tests/fixtures/layout/sprite.svg`). `--sprite <file>` uses any local sprite; **never commit the author's art**. Open the page in Chromium. `H` hides the panel; `window.__S` (settings), `window.__G()` (state) and `window.__forceO` (force the opening, 0–1, `null` to release) exist for screenshots and tests. **Audio note (author, 2026-11-29):** `breath-in-out.mp3` is **only the commander's breath** (for `saturation`, `breath`, `edge`, `slap`, etc.); never play sighs or vocal audio for a soldier — characters have no voice yet (a future bark system with personal voices comes later).
 
 ## Her mental superiority: `briefing.html`, `debate.html`, `debate_throne.html` (P16c ruling 20; the design: `docs/drafts/2026-11-28-debate.md`)
 
