@@ -226,7 +226,7 @@ body.reduced .sense { transition: opacity .2s linear; }
 </div>
 
 <div id="start"><div class="box">
-  <h2>rock, paper, scissors · wager · round 1</h2>
+  <h2>rock, paper, scissors · wager · round 2</h2>
   A wager is on the table. She does not play pure chance — every woman carries <b>habits</b> (how she opens, what she does after winning, what she does after losing), and sharp ones adapt once you read them.<br><br>
   Press <kbd>1</kbd> Rock, <kbd>2</kbd> Paper or <kbd>3</kbd> Scissors (or click) before <b>THREE</b> lands — you can switch mid-count. Watch the round log on the left, her tells on the right, and her table-talk. If she tries to flick her hand a beat late, hit <kbd>C</kbd> to call it out.<br><br>
   <kbd>Space</kbd> next throw · <kbd>N</kbd> another woman's habits · <kbd>H</kbd> panel.
@@ -291,18 +291,17 @@ const STAKES = {
   her_mark:    { label: 'Her mark', text: 'the right to put her mark on you', her: 'the commander bears her mark for three days', cmd: 'she backs off from marking the commander' },
 };
 
-/* ======================================================================== her personal RPS habits (hashed per womanId; profile in extension) */
-const ON_WIN = ['stay', 'beat_self', 'cycle', 'never_twice'];
-const ON_LOSS = ['copy_you', 'counter_you', 'stubborn', 'third'];
+/* ======================================================================== her personal RPS habits (hashed per womanId; profile in extension)
+   Round 2: ON_WIN and ON_LOSS each cover the 3 strictly distinct hands relative to the previous round (zero duplicate bias). */
+const ON_WIN = ['stay', 'beat_self', 'play_yours'];
+const ON_LOSS = ['copy_you', 'counter_you', 'stubborn'];
 const HABIT_WORDS = {
   stay: 'after a win, she tends to keep the winning hand',
   beat_self: 'after a win, she switches to what beats her own last hand',
-  cycle: 'after a win, she steps forward in the cycle (rock → paper → scissors)',
-  never_twice: 'after a win, she hates repeating the same hand twice',
+  play_yours: 'after a win, she switches to the hand you just lost with',
   copy_you: 'after a loss, she switches to whatever just beat her',
   counter_you: 'after a loss, she throws what beats your last winning hand',
   stubborn: 'after a loss, she stubbornly throws the same hand again',
-  third: 'after a loss, she jumps to the third hand neither of you threw',
 };
 const MICRO_TELLS = {
   rock: ['Her thumb tucks slightly inside her fist before the drop.', 'Her knuckles tighten white for a fraction of a second.', 'Her wrist locks stiffly ahead of the third beat.'],
@@ -623,44 +622,98 @@ function beatMs() { return clamp(ST().beat * (1 - 0.11 * S.manner.tempo), 420, 1
 
 function habitPick(k) {
   const hb = G.habits, last = G.history[G.history.length - 1];
-  if (!last) return { hand: hb.open, source: 'open' };
+  if (!last || !last.mine) return { hand: hb.open, source: 'open' };
   if (last.out === 'tie') {
     return { hand: hb.tieShift ? NEXT_CYCLE[last.hers] : last.hers, source: 'tie' };
   }
   if (last.out === 'loss') { // she won the last round
     if (hb.onWin === 'stay') return { hand: last.hers, source: 'onWin' };
     if (hb.onWin === 'beat_self') return { hand: BEATEN_BY[last.hers], source: 'onWin' };
-    if (hb.onWin === 'cycle') return { hand: NEXT_CYCLE[last.hers], source: 'onWin' };
-    const others = HANDS.filter((h) => h !== last.hers);
-    return { hand: hpick(others, `nw|${k}`), source: 'onWin' };
+    return { hand: last.mine, source: 'onWin' }; // play_yours
   }
   // she lost the last round
   if (hb.onLoss === 'copy_you') return { hand: last.mine, source: 'onLoss' };
   if (hb.onLoss === 'counter_you') return { hand: BEATEN_BY[last.mine], source: 'onLoss' };
-  if (hb.onLoss === 'stubborn') return { hand: last.hers, source: 'onLoss' };
-  const third = HANDS.find((h) => h !== last.mine && h !== last.hers) ?? NEXT_CYCLE[last.hers];
-  return { hand: third, source: 'onLoss' };
+  return { hand: last.hers, source: 'onLoss' }; // stubborn
+}
+
+/* Round 2: high-intellect commander model. Tracks how the commander actually shifts between throws:
+   stay (mine===prev.mine), step_up (BEATEN_BY[prev.mine]), step_down (BEATS[prev.mine] — e.g. winning with Rock then throwing
+   Scissors to beat an expected Paper counter!), or strong single-hand bias. Returns predicted commander hand or null. */
+function predictCommander() {
+  const hist = G.history.filter((h) => h.mine);
+  if (hist.length < 2) return null;
+  const last = hist[hist.length - 1];
+  // 1. Direct repeat of the same hand twice in a row
+  if (hist[hist.length - 2].mine === last.mine) return { hand: last.mine, why: 'repeat' };
+  // 2. Transition pattern: classify each consecutive pair (prev -> cur) by outcome bucket and overall
+  const bucket = { same: 0, step_up: 0, step_down: 0 };
+  const byOut = { same: 0, step_up: 0, step_down: 0 };
+  const lastOut = last.out;
+  for (let i = 1; i < hist.length; i++) {
+    const p = hist[i - 1], c = hist[i];
+    const kind = c.mine === p.mine ? 'same' : c.mine === BEATEN_BY[p.mine] ? 'step_up' : 'step_down';
+    bucket[kind]++;
+    if (p.out === lastOut) byOut[kind]++;
+  }
+  const applyKind = (k) => (k === 'same' ? last.mine : k === 'step_up' ? BEATEN_BY[last.mine] : BEATS[last.mine]);
+  // Check outcome-specific commander habit first (e.g. "whenever you win, you step down to beat my counter")
+  const outEntries = Object.entries(byOut).sort((a, b) => b[1] - a[1]);
+  const outTotal = outEntries.reduce((s, [, v]) => s + v, 0);
+  if (outEntries[0][1] >= 2 && outEntries[0][1] / Math.max(1, outTotal) >= 0.65) {
+    return { hand: applyKind(outEntries[0][0]), why: `out_${outEntries[0][0]}` };
+  }
+  // At very high intellect (8+), even a single observed shift after a win/loss combined with overall bias is enough to probe a counter
+  const allEntries = Object.entries(bucket).sort((a, b) => b[1] - a[1]);
+  const allTotal = allEntries.reduce((s, [, v]) => s + v, 0);
+  if (allEntries[0][1] >= 2 && allEntries[0][1] / Math.max(1, allTotal) >= 0.6) {
+    return { hand: applyKind(allEntries[0][0]), why: `all_${allEntries[0][0]}` };
+  }
+  if (S.intel >= 8 && outEntries[0][1] === 1 && outTotal === 1) {
+    return { hand: applyKind(outEntries[0][0]), why: `probe_${outEntries[0][0]}` };
+  }
+  // 3. Strong overall single-hand preference (3+ throws, ≥60% one hand)
+  if (hist.length >= 3) {
+    const freq = { rock: 0, paper: 0, scissors: 0 };
+    for (const h of hist) freq[h.mine]++;
+    const top = Object.entries(freq).sort((a, b) => b[1] - a[1])[0];
+    if (top[1] / hist.length >= 0.6) return { hand: top[0], why: 'bias' };
+  }
+  return null;
 }
 
 function planHerHand(roundIdx) {
   const st = ST(), k = `${G.id}|r|${roundIdx}`;
   const hp = habitPick(k);
-  // Adherence to her habit: higher with `order` and low `intellect`, lower at high `intellect`
-  const habitShare = clamp(st.habit + 0.06 * S.manner.order - 0.025 * (S.intel - 5), 0.35, 0.94);
+  const wits = S.ins + S.cun;
+  const gap = S.intel - wits; // mental superiority gap (P16c ruling 20)
 
-  // Adaptation check: if commander has beaten her twice recently (or repeated the same hand twice), a smart soldier counters!
-  const recent = G.history.slice(-2);
-  const cmdRepeated = recent.length === 2 && recent[0].mine === recent[1].mine;
-  const cmdStreak = recent.length === 2 && recent[0].out === 'win' && recent[1].out === 'win';
-  const adaptP = clamp((st.adapt + 0.06 * (S.intel - 5) - 0.05 * (S.cun - 3)), 0.05, 0.88);
+  // Adherence to her habit: strong at low intellect (~85%), drops sharply at high intellect (~32–46%)
+  const habitShare = clamp(st.habit + 0.06 * S.manner.order - 0.055 * (S.intel - 5), 0.24, 0.94);
 
-  if ((cmdStreak || cmdRepeated) && hash01(`ad|${k}`) < adaptP) {
+  // 1. Commander pattern counter: smart soldiers actively read YOUR transitions & habits!
+  const pred = predictCommander();
+  const readP = clamp(st.adapt + 0.09 * (S.intel - 5) + 0.04 * gap - 0.04 * (S.cun - 3), 0.05, 0.92);
+  if (pred && hash01(`rd|${k}`) < readP * (pred.why.startsWith('probe_') ? 0.65 : 1)) {
     G.adaptedNow = true;
-    if (cmdRepeated) return { hand: BEATEN_BY[recent[1].mine], source: 'adapt_repeat' };
-    // Level-2: she expects you to counter her habit hand, so she throws what beats your counter!
+    return { hand: BEATEN_BY[pred.hand], source: `read_${pred.why}` };
+  }
+
+  // 2. Anti-habit adaptation: if you've beaten her habit (even once at intel >= 8, or twice at intel >= 5),
+  //    she masks her habit — mixing level-2 counter (beats your counter) and level-3 (double-bluff back to habit)
+  const triggerHits = S.intel >= 8 ? 1 : 2;
+  const recent = G.history.slice(-2);
+  const cmdStreak = recent.length === 2 && recent[0].out === 'win' && recent[1].out === 'win';
+  if ((G.tally.habitHits >= triggerHits || cmdStreak) && hash01(`ad|${k}`) < readP) {
+    G.adaptedNow = true;
+    // If you also beat her level-2 counter, step to level-3 (or mix unpredictably)
+    if (G.tally.adaptHits >= 1 && hash01(`l3|${k}`) < 0.55) {
+      return { hand: hp.hand, source: 'adapt_lvl3' };
+    }
     const expectedCounter = BEATEN_BY[hp.hand];
     return { hand: BEATEN_BY[expectedCounter], source: 'adapt_habit' };
   }
+
   G.adaptedNow = false;
   if (hash01(`hb|${k}`) < habitShare) return hp;
   return { hand: hpick(HANDS, `rnd|${k}`), source: 'random' };
@@ -670,7 +723,7 @@ function maybePlanBluff(roundIdx, realHand) {
   const st = ST(), k = `${G.id}|bl|${roundIdx}`;
   const p = clamp(st.bluff + 0.1 * S.manner.voice, 0, 0.9);
   if (hash01(`blOn|${k}`) > p) return null;
-  const lieP = clamp(st.bluffLie - 0.04 * (S.cun - 3), 0.1, 0.9);
+  const lieP = clamp(st.bluffLie + 0.03 * (S.intel - 5) - 0.04 * (S.cun - 3), 0.1, 0.92);
   const lies = hash01(`blLie|${k}`) < lieP;
   const claimed = lies ? hpick(HANDS.filter((h) => h !== realHand), `blH|${k}`) : realHand;
   return { claimed, lies };
@@ -678,11 +731,13 @@ function maybePlanBluff(roundIdx, realHand) {
 
 function maybePlanMicroTell(roundIdx, realHand) {
   const st = ST(), k = `${G.id}|mt|${roundIdx}`;
-  // Higher commander insight spots more tells; higher her poker face hides more
-  const spotP = clamp(0.62 - st.poker * 0.55 + 0.1 * (S.ins - 3), 0.12, 0.85);
+  // Higher intellect tightens her poker face; higher commander insight spots more tells
+  const effPoker = clamp(st.poker + 0.045 * (S.intel - 5), 0.08, 0.95);
+  const spotP = clamp(0.62 - effPoker * 0.58 + 0.1 * (S.ins - 3), 0.08, 0.85);
   if (hash01(`mtOn|${k}`) > spotP) return null;
-  // Playful / cruel / regal can occasionally fake a tell when their poker/bluff is high
-  const fakeP = ['playful', 'cruel', 'vindictive'].includes(S.style) ? clamp(0.28 - 0.05 * (S.ins - 3), 0.05, 0.4) : 0;
+  // Clever bluff/trick styles can deliberately flash a false micro-tell
+  const canFake = ['playful', 'cruel', 'vindictive', 'regal', 'obsessive'].includes(S.style) || S.intel >= 8;
+  const fakeP = canFake ? clamp(0.24 + 0.045 * (S.intel - 5) - 0.06 * (S.ins - 3), 0.05, 0.52) : 0;
   const fake = hash01(`mtF|${k}`) < fakeP;
   const shownHand = fake ? hpick(HANDS.filter((h) => h !== realHand), `mtFH|${k}`) : realHand;
   return { hand: shownHand, fake, text: hpick(MICRO_TELLS[shownHand], `mtT|${k}`) };
@@ -705,7 +760,7 @@ function newMatch() {
       rounds: 0, ties: 0, slow: 0,
       bluffs: 0, bluffsRead: 0, tells: 0,
       adapted: 0, cheats: 0, cheatsCaught: 0, cheatsMissed: 0, falseCalls: 0,
-      habitHits: 0,
+      habitHits: 0, adaptHits: 0,
     },
   };
 }
@@ -877,6 +932,7 @@ function revealRound() {
     G.tally.bluffsRead++;
   }
   if (res === 'win' && ['open', 'onWin', 'onLoss'].includes(G.plan.source)) G.tally.habitHits++;
+  if (res === 'win' && G.plan.source.startsWith('adapt_')) G.tally.adaptHits++;
 
   // Check if a cheating style slips a late hand-switch when she's about to lose!
   const st = ST(), k = `${G.id}|ch|${G.round}`;
