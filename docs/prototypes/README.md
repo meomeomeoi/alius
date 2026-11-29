@@ -90,7 +90,39 @@ npm run proto -- edge
 npm run proto -- reading_her
 ```
 
+```bash
+npm run proto -- rps
+```
+
 Each writes `.superpowers/prototypes/<name>.html` (ignored by git): one self-contained page with the fonts, backdrops and a placeholder sprite (`tests/fixtures/layout/sprite.svg`). `--sprite <file>` uses any local sprite; **never commit the author's art**. Open the page in Chromium. `H` hides the panel; `window.__S` (settings), `window.__G()` (state) and `window.__forceO` (force the opening, 0–1, `null` to release) exist for screenshots and tests. **Audio note (author, 2026-11-29):** `breath-in-out.mp3` is **only the commander's breath** (for `saturation`, `breath`, `edge`, `slap`, etc.); never play sighs or vocal audio for a soldier — characters have no voice yet (a future bark system with personal voices comes later).
+
+## `rps.html` — rock, paper, scissors: wager by her habits (P9c `wagerGames` `rps`; P16c ruling 24)
+
+*To be ported in P16c with its stage setup (P16c ruling 1): replaces the blind RNG draw of P9c `wagerGames` `rps` with a live psychological wager duel, checked by its `fidelity.json`.*
+
+Approved by the author on 2026-11-29 after rounds 1–2. The defaults of the file are the approved state. Run it with `npm run proto -- rps`; it uses non-vocal CC0 foley from `docs/prototypes/assets/ha/` (`soft1–2`, `wood1–2`, `cloth1–4`, `card_place1–2`, `chips1–2`, `bell`, `click`; **no `breath-in-out.mp3`**).
+
+**Copy it, do not rebuild it (author, P16c ruling 6).** The port pastes `rps.html`'s functions and tables word for word and changes only the wiring (the P9c wager and stake from the engine, her `intellect`/style/manner/habits, pair `memory`, her face through the stage, the settings). The review compares the port with the prototype side by side at the same settings; a difference is a defect of the port.
+
+### Normative (port exactly)
+
+- **The tables and rules** (copy them as they are): `HANDS`, `BEATS`, `BEATEN_BY`, `NEXT_CYCLE`, `outcome`, `ON_WIN` (`stay`, `beat_self`, `play_yours` — strictly 3 distinct after-win hands), `ON_LOSS` (`copy_you`, `counter_you`, `stubborn` — strictly 3 distinct after-loss hands), `HABIT_WORDS`, `MICRO_TELLS`, `STYLES` (all 12 styles: `beat`, `habit`, `adapt`, `poker`, `bluff`, `bluffLie`, `cheat`, `talk`), `FACE` and `FACE_STYLE` (SillyTavern labels, never `desire`), `AIM`, `habitsOf`.
+- **Her mind and calibration** (`beatMs`, `habitPick`, `predictCommander`, `planHerHand`, `maybePlanBluff`, `maybePlanMicroTell`): low `intellect` (1–4) adheres strongly to her habits and leaks tells (a habit-reader wins ~85–90 %); mid `intellect` (5–6) is readable (~64 %) with occasional adaptation; high `intellect` (7–10) models the commander's transitions (`same`, `step_up`, `step_down`, repeats and single-hand bias), masks her habit after being read (`adapt_habit` level-2 and `adapt_lvl3` double-bluff), tightens her poker face (`+0.045 × (intel − 5)`) and flashes fake micro-tells (naive fixed tricks drop to ~35–42 %). Every pick is a `fnv1a + fmix` hash.
+- **The live duel** (`begin`, `startRound`, `pickHand`, `revealRound`, `callCheat`, `afterReveal`, `finish`): first to 3 wins (configurable), real P9c stake shown in `#topBar` with symmetrical score pips (`.pips.p-cmd` / `.pips.p-her`, never `.her`), compact match round log (`#history`) on the left so the player can read her pattern; "one… two… three." count (`1` Rock, `2` Paper, `3` Scissors; switchable until three lands; unpicked hand forfeits the point); table talk/bluff before beat 1, micro-tell on the right flank between beats 1 and 2; cheating styles (`playful`, `cruel`, `vindictive`, `possessive`) may flick their hand 190 ms late on three — `C` (**Call cheat**) catches it within the `insight`-scaled window for the commander's point, missing loses the point, false call on a clean throw draws her sharp reaction.
+- **Visuals and sound** (`drawHandPose`, `frame`, `SFX`): crisp canvas vector silhouettes for fist/rock, open palm/paper, and V-fingers/scissors (no emoji), pumping on the count and kicking on reveal (jittering on a late cheat morph); crossfading expression layers; non-vocal foley only.
+- **Digest** (`digest`, P16c ruling 5): names game, stake, winner and score in words (`zero`–`ten`), ties/slow hands/cheats caught or missed/false calls, judgment against her expectation (`intellect` vs `insight + cunning`), her aim by style, at most two weighted notable things (hashed via `hash01`), and the commander's body afterwards (no feelings, no pronouns).
+
+### Prototype only (do not port as is)
+
+- The panel (stake, first-to, frame, style, intellect, manner, commander sliders, sprite/face pickers, backdrop, `showDbg`), start overlay, `STAKES` copy (engine reads `wagerStakes`), `LINES`' placeholder texts (card voice / cue pool), `pairMem` in `localStorage` (engine reads `wagers.log` + `Relation.craft.memory`), `S.womanId` / `nextWoman()`, `window.__S` / `__G`.
+- `Math.random()` only varies sound pitch/pan and handwriting tilt (port as is); every game pick is a hash.
+
+### Open engine questions (decide in the plan)
+
+- **Wiring into P9c `wagers.ts`:** when an accepted `rps` wager is played with the mini-game toggle on, launch the `rps` scene/instrument instead of `playChance`, then pass `{ winner, score, cheatsCaught, cheatsMissed, falseCalls, digest }` into `settle` (keeping the toggle-off path byte-identical to P9c `playChance`).
+- **Habit persistence & memory:** derive a soldier's `habitsOf(unitId, style)` deterministically from campaign seed + `unitId` + style (no state needed, or mirror on `Relation.craft` if driftable); `Relation.craft.memory` + prior `wagers.log` entries unlock the quiet `#feel` habit recall.
+- **Outcome & craft XP:** awards XP to `composure` / `memory` via `addCraftXp`; a caught cheat or false accusation feeds Regard / discipline by style and frame; digest passes to the next scene/DM reply through P16c ruling 5.
+- **Memory check:** the wager result already writes its P9c events/facts; a caught cheat or false accusation before her gets a light note or feeds her discipline; individual throws and bluffs are bookkeeping.
 
 ## `reading_her.html` — reading her: silent attendance and mood reading (P16b §6.8; P15 §15.8 `her_silence`; P16c ruling 23)
 

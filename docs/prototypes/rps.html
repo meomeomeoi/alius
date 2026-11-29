@@ -1,12 +1,13 @@
 <!doctype html>
 <!--
-  P16c reference prototype: ROCK, PAPER, SCISSORS — WAGER BY HER HABITS (P9c `wagerGames` `rps`; P16c).
-  Round 1 (2026-11-29), in design with the author.
+  P16c reference prototype: ROCK, PAPER, SCISSORS — WAGER BY HER HABITS (P9c `wagerGames` `rps`; P16c ruling 24).
+  Approved by the author on 2026-11-29 (rounds 1–2); NORMATIVE: see docs/prototypes/README.md.
+  The port copies this file's functions and tables word for word, changing only the wiring (engine wager & stake, soldier habits/intellect/memory, stage art).
   A short psychological duel (first to 3 wins by default) for a real P9c wager stake. She does not play pure random: each woman carries
-  deterministic RPS habits (opening bias, after-win habit, after-loss habit — hashed by womanId in the prototype, stored on her profile in
-  the extension), modulated by her style, P15b manner and `intellect` (smart soldiers adapt when read). Between beats of the "one — two —
-  three" count, subtle hand micro-tells and verbal bluffs/table-talk appear; cheating styles may slip a late hand-switch on "three" that
-  the commander can call out in time.
+  deterministic RPS habits (opening bias, after-win habit, after-loss habit — strictly 3 unbiased transitions each, hashed by womanId in the
+  prototype, stored on her profile in the extension), modulated by her style, P15b manner and `intellect` (smart soldiers predict commander
+  transitions, mask habits at level 2–3, tighten poker face and fake tells). Between beats of the "one — two — three" count, subtle hand
+  micro-tells and verbal bluffs/table-talk appear; cheating styles may slip a late hand-switch on "three" that the commander can call out (C).
   Rules observed:
     - No character vocal/sigh audio (`breath-in-out.mp3` is commander-only and unused here); non-vocal CC0 foley from `assets/ha/` only.
     - No face `desire` (P16c ruling 4); no commander pronouns or feelings (lore §0; P15 §16.1); pure `fnv1a + fmix` hashing in game logic.
