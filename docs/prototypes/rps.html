@@ -1,0 +1,1378 @@
+<!doctype html>
+<!--
+  P16c reference prototype: ROCK, PAPER, SCISSORS — WAGER BY HER HABITS (P9c `wagerGames` `rps`; P16c).
+  Round 1 (2026-11-29), in design with the author.
+  A short psychological duel (first to 3 wins by default) for a real P9c wager stake. She does not play pure random: each woman carries
+  deterministic RPS habits (opening bias, after-win habit, after-loss habit — hashed by womanId in the prototype, stored on her profile in
+  the extension), modulated by her style, P15b manner and `intellect` (smart soldiers adapt when read). Between beats of the "one — two —
+  three" count, subtle hand micro-tells and verbal bluffs/table-talk appear; cheating styles may slip a late hand-switch on "three" that
+  the commander can call out in time.
+  Rules observed:
+    - No character vocal/sigh audio (`breath-in-out.mp3` is commander-only and unused here); non-vocal CC0 foley from `assets/ha/` only.
+    - No face `desire` (P16c ruling 4); no commander pronouns or feelings (lore §0; P15 §16.1); pure `fnv1a + fmix` hashing in game logic.
+    - Full P16c ruling 5 digest at match end.
+    npm run proto -- rps [--sprite <png|webp|svg>]
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alius · rock, paper, scissors · prototype</title>
+<style>
+@font-face { font-family: "Caveat"; src: url("%%ASSET:fonts/hand-caveat-400.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 300; src: url("%%ASSET:fonts/inter-300.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url("%%ASSET:fonts/inter-400.woff2%%") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("%%ASSET:fonts/ibm-plex-mono-400.woff2%%") format("woff2"); }
+:root { --her: #e4a8ff; --cmd: #6eb0ff; --gold: #f0c982; --glass: rgba(12, 11, 18, 0.66); --line: rgba(255, 255, 255, 0.13); --ink: #ece8f2; --dim: rgba(236, 232, 242, 0.56); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink); font-family: Inter, system-ui, sans-serif; font-weight: 300; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+#world { position: absolute; inset: -4%; will-change: transform; }
+#backdrop { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(4px) brightness(.48) saturate(.88); }
+.her { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; will-change: transform, filter, opacity; user-select: none; -webkit-user-drag: none; transition-property: opacity; transition-timing-function: ease; }
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+#vig { position: absolute; inset: 0; pointer-events: none; z-index: 3; background: radial-gradient(ellipse at 50% 50%, transparent 44%, rgba(0,0,0,.8) 100%); }
+#flash { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .35s ease; }
+
+/* top wager & score bar */
+#topBar { position: absolute; left: 50%; top: 2.8vh; transform: translateX(-50%); display: none; align-items: center; gap: 22px; z-index: 7;
+  padding: 9px 22px; border-radius: 22px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+#stakeTag { font: 11px "IBM Plex Mono", monospace; letter-spacing: .12em; color: var(--gold); text-transform: uppercase; }
+.scoreGrp { display: flex; align-items: center; gap: 8px; font: 11px "IBM Plex Mono", monospace; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+.pips { display: flex; gap: 6px; }
+.pips i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.04); transition: background .25s, box-shadow .25s, border-color .25s; }
+.pips.p-cmd i.on { background: var(--cmd); border-color: var(--cmd); box-shadow: 0 0 10px color-mix(in srgb, var(--cmd) 70%, transparent); }
+.pips.p-her i.on { background: var(--her); border-color: var(--her); box-shadow: 0 0 10px color-mix(in srgb, var(--her) 70%, transparent); }
+
+/* left match history strip (lets the player study her pattern across rounds) */
+#history { position: absolute; left: 2.2vw; top: 12vh; width: 220px; padding: 12px 14px; border-radius: 14px; z-index: 7;
+  background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  font: 12px "IBM Plex Mono", monospace; display: none; }
+#history h5 { margin: 0 0 8px; font-size: 10px; letter-spacing: .15em; color: var(--dim); font-weight: 400; text-transform: uppercase; }
+#histRows { display: flex; flex-direction: column; gap: 5px; max-height: 44vh; overflow: auto; }
+.hrow { display: grid; grid-template-columns: 22px 1fr 1fr 44px; align-items: center; gap: 4px; font-size: 11.5px; color: var(--dim); }
+.hrow .rc { color: #b7d7ff; }
+.hrow .rh { color: var(--her); }
+.hrow .ro { text-align: right; font-size: 10.5px; letter-spacing: .06em; }
+.hrow.w .ro { color: #8ee5a8; }
+.hrow.l .ro { color: #ff9c9c; }
+.hrow.t .ro { color: var(--dim); }
+.hrow.cheat .ro { color: var(--gold); }
+
+/* big count word & round outcome banner */
+#countWord { position: absolute; left: 50%; top: 34vh; transform: translate(-50%, -50%) scale(.92); font: 64px Caveat, cursive; color: var(--her);
+  text-shadow: 0 0 3px #000, 0 0 24px rgba(0,0,0,.92); pointer-events: none; z-index: 6; opacity: 0; transition: opacity .16s ease, transform .22s ease; }
+#countWord.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#verdictLine { position: absolute; left: 50%; top: 44vh; transform: translateX(-50%); font: 14px "IBM Plex Mono", monospace; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--ink); text-shadow: 0 1px 4px #000, 0 0 16px #000; pointer-events: none; z-index: 6; opacity: 0; transition: opacity .25s ease; }
+#verdictLine.on { opacity: 1; }
+
+/* her hand (table talk / bluff / reactions) */
+#hand { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.her-line { position: absolute; font-family: Caveat, cursive; color: var(--her); white-space: nowrap; line-height: 1.05; font-size: 40px;
+  text-shadow: 0 0 2px #000, 0 0 16px rgba(0,0,0,.92), 0 0 28px rgba(0,0,0,.65);
+  animation: write var(--write, 520ms) steps(var(--steps, 12), end) both; transition: opacity .6s; }
+.her-line.soft { font-size: 34px; opacity: .9; }
+.her-line.sharp { font-size: 46px; }
+.her-line.gone { opacity: 0; }
+@keyframes write { from { clip-path: inset(-30% 100% -30% -8%); } to { clip-path: inset(-30% -8% -30% -8%); } }
+
+/* subtle sensory tells on the right flank (never covering her face) */
+#senses { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.sense { position: absolute; max-width: 320px; font: 300 italic 16px/1.42 Inter, sans-serif; color: #f8e8cc;
+  text-shadow: 0 1px 4px #000, 0 0 12px rgba(0,0,0,.95), 0 0 24px rgba(0,0,0,.85); opacity: 0; transform: translate(-50%, 6px);
+  transition: opacity .5s ease, transform 3.8s ease-out; }
+.sense.on { opacity: 1; transform: translate(-50%, -6px); }
+.sense.gone { opacity: 0; }
+.sense.bluff { color: color-mix(in srgb, var(--her) 35%, #f6f0ff); }
+
+#reply { position: absolute; left: 50%; top: 10.5vh; transform: translateX(-50%); width: min(860px, 56vw); font-size: 16.5px; line-height: 1.45; text-align: center;
+  text-shadow: 0 1px 3px #000, 0 0 16px rgba(0,0,0,.8); pointer-events: none; z-index: 6; }
+#reply .act { font-style: italic; color: var(--dim); }
+#feel { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); width: min(760px, 56vw); text-align: center; pointer-events: none; z-index: 6; }
+#feel div { font: italic 300 16.5px/1.45 Inter, sans-serif; color: #cfe0ff; text-shadow: 0 1px 3px #000, 0 0 16px rgba(0,0,0,.85); animation: feelFade 4.0s ease-out both; }
+#feel div.sharp { color: #ffe2b5; }
+@keyframes feelFade { 0% { opacity: 0; transform: translateY(5px); } 12% { opacity: .95; transform: none; } 74% { opacity: .84; } 100% { opacity: 0; } }
+
+/* bottom hand-choice pills + call-out button */
+#controls { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); display: none; align-items: center; gap: 12px; z-index: 8; }
+.handBtn { display: flex; align-items: center; gap: 10px; padding: 12px 22px 12px 16px; border-radius: 22px; border: 1px solid rgba(255,255,255,.18);
+  background: rgba(12, 12, 20, .7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: var(--ink); font: 400 15px Inter, sans-serif; cursor: pointer; user-select: none;
+  transition: transform .13s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease, opacity .2s ease; }
+.handBtn:hover:not(:disabled) { transform: translateY(-2px); border-color: color-mix(in srgb, var(--cmd) 70%, transparent); background: rgba(20, 26, 44, .82); }
+.handBtn.picked { border-color: var(--cmd); background: color-mix(in srgb, var(--cmd) 22%, rgba(14, 16, 28, .86)); box-shadow: 0 0 18px color-mix(in srgb, var(--cmd) 35%, transparent); color: #fff; }
+.handBtn:disabled { opacity: .35; cursor: default; }
+.handBtn .k { padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,.18); font: 11px "IBM Plex Mono", monospace; color: var(--dim); }
+#callBtn { padding: 11px 18px; border-radius: 22px; border: 1px solid rgba(240, 201, 130, .45); background: rgba(48, 34, 14, .65); color: #ffe5b0;
+  font: 12px "IBM Plex Mono", monospace; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; display: none;
+  transition: transform .13s ease, background .18s ease, box-shadow .2s ease; }
+#callBtn:hover { transform: translateY(-2px); background: rgba(74, 52, 18, .8); box-shadow: 0 0 16px rgba(240, 201, 130, .35); }
+#callBtn.hot { animation: callPulse .55s ease-in-out infinite alternate; }
+@keyframes callPulse { from { box-shadow: 0 0 8px rgba(240,201,130,.25); } to { box-shadow: 0 0 22px rgba(240,201,130,.65); } }
+#nextBtn { padding: 11px 22px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--her) 45%, transparent); background: rgba(24, 18, 34, .75);
+  color: var(--ink); font: 13px "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; display: none; }
+#nextBtn:hover { background: rgba(42, 28, 58, .85); }
+#stopPill { position: absolute; right: 30px; bottom: 34px; padding: 8px 14px; border-radius: 18px; font: 11px "IBM Plex Mono", monospace; letter-spacing: .12em;
+  background: rgba(60, 10, 14, .52); border: 1px solid rgba(255, 120, 120, .32); color: #ffd6d6; display: none; cursor: pointer; z-index: 8; }
+
+body.reduced .her-line { animation: none; }
+body.reduced .sense { transition: opacity .2s linear; }
+
+/* ---------- prototype only ---------- */
+.card { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(650px, 88vw); padding: 22px 26px; border-radius: 18px; z-index: 30;
+  background: rgba(12, 11, 18, .94); border: 1px solid var(--line); backdrop-filter: blur(14px); display: none; max-height: 82vh; overflow: auto; }
+.card h3 { margin: 0 0 10px; font: 13px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .1em; color: var(--dim); }
+.card h4 { margin: 14px 0 6px; font: 12px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .1em; color: #8d88a6; font-weight: 400; }
+.card .facts { font: 12.5px "IBM Plex Mono", monospace; color: #cfcbe0; line-height: 1.65; white-space: pre-wrap; }
+.card .words { font-size: 15px; line-height: 1.55; }
+.btn { display: inline-block; margin-top: 12px; margin-right: 8px; padding: 9px 18px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); font: 14px Inter, sans-serif; cursor: pointer; }
+.btn:hover { background: rgba(255,255,255,.14); }
+#panel { position: fixed; top: 14px; right: 14px; width: 326px; max-height: calc(100vh - 28px); overflow: auto; padding: 14px 16px; border-radius: 14px; z-index: 50;
+  background: rgba(10, 10, 14, .88); border: 1px solid var(--line); font: 12px "IBM Plex Mono", monospace; color: #cfcbe0; }
+#panel.hidden { display: none; }
+#panel h4 { margin: 12px 0 6px; font-weight: 400; color: #8d88a6; font-variant: small-caps; letter-spacing: .08em; }
+#panel h4:first-child { margin-top: 0; }
+#panel .row { display: flex; flex-wrap: wrap; gap: 4px; }
+#panel button.opt { padding: 4px 8px; border-radius: 10px; border: 1px solid #3a3650; background: #17151f; color: #cfcbe0; font: 12px "IBM Plex Mono", monospace; cursor: pointer; }
+#panel button.opt.on { background: #3b3360; border-color: #8a7fd0; color: #fff; }
+#panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#panel input[type=range] { flex: 1; }
+#panel select { background: #17151f; color: #cfcbe0; border: 1px solid #3a3650; font: 12px "IBM Plex Mono", monospace; max-width: 195px; }
+#panel .note { color: #77738c; line-height: 1.45; margin-top: 6px; }
+#stats { white-space: pre-wrap; color: #a9a4c4; line-height: 1.5; margin-top: 6px; }
+#start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 60; background: rgba(0,0,0,.44); }
+#start .box { width: min(640px, 90vw); padding: 26px 30px; border-radius: 18px; background: rgba(12, 11, 18, .92); border: 1px solid var(--line); line-height: 1.62; font-size: 15px; }
+#start .box h2 { margin: 0 0 10px; font: 15px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .12em; color: #a9a3c7; }
+#start kbd { font: 12px "IBM Plex Mono", monospace; padding: 1px 6px; border: 1px solid #555; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world">
+    <div id="backdrop"></div>
+    <img id="her" class="her" alt="" draggable="false"><img id="her2" class="her" alt="" draggable="false" style="opacity:0">
+  </div>
+  <div id="vig"></div>
+  <canvas id="fx"></canvas>
+  <div id="flash"></div>
+
+  <div id="topBar">
+    <div class="scoreGrp"><span>you</span><div class="pips p-cmd" id="cmdPips"></div></div>
+    <div id="stakeTag">WAGER</div>
+    <div class="scoreGrp"><div class="pips p-her" id="herPips"></div><span>her</span></div>
+  </div>
+  <div id="history"><h5>this match</h5><div id="histRows"></div></div>
+  <div id="reply"></div>
+  <div id="countWord"></div>
+  <div id="verdictLine"></div>
+  <div id="senses"></div>
+  <div id="hand"></div>
+  <div id="feel"></div>
+
+  <div id="controls">
+    <button class="handBtn" data-hand="rock"><span class="k">1</span>Rock</button>
+    <button class="handBtn" data-hand="paper"><span class="k">2</span>Paper</button>
+    <button class="handBtn" data-hand="scissors"><span class="k">3</span>Scissors</button>
+    <button id="callBtn"><span class="k">C</span> Call cheat</button>
+    <button id="nextBtn">Throw · Space</button>
+  </div>
+  <div id="stopPill">FORFEIT · ESC</div>
+
+  <div class="card" id="summary">
+    <h3>the digest · for her next reply</h3>
+    <div class="words" id="sumWords"></div>
+    <h4>only the commander knows</h4>
+    <div class="words" id="sumYou"></div>
+    <h4>prototype facts</h4>
+    <div class="facts" id="sumFacts"></div>
+    <span class="btn" id="again">rematch (B)</span>
+    <span class="btn" id="againNew">new woman (N)</span>
+  </div>
+</div>
+
+<div id="panel">
+  <h4>wager · rock, paper, scissors</h4>
+  <div class="row">
+    <button class="opt" id="beginBtn">begin (B)</button>
+    <button class="opt" id="newWomanBtn">new woman (N)</button>
+  </div>
+  <label>stake <select id="stakeSel"></select></label>
+  <label>first to <select id="firstSel"><option value="2">2 wins (quick)</option><option value="3" selected>3 wins</option><option value="5">5 wins (long)</option></select></label>
+  <label>frame <select id="frameSel"><option value="equal">equal</option><option value="play">play</option><option value="role" selected>role</option><option value="rule">rule</option></select></label>
+  <h4>her</h4>
+  <div class="row" id="styles"></div>
+  <div class="note" id="styleNote"></div>
+  <label>intellect <input type="range" id="intel" min="1" max="10" value="6"><span id="intelV">6</span></label>
+  <label>tempo <input type="range" id="mTempo" min="-2" max="2" value="0"><span id="mTempoV">0</span></label>
+  <label>intensity <input type="range" id="mInt" min="-2" max="2" value="0"><span id="mIntV">0</span></label>
+  <label>order <input type="range" id="mOrd" min="-2" max="2" value="0"><span id="mOrdV">0</span></label>
+  <label>voice <input type="range" id="mVoice" min="-2" max="2" value="0"><span id="mVoiceV">0</span></label>
+  <h4>the commander</h4>
+  <label>insight <input type="range" id="ins" min="1" max="5" value="3"><span id="insV">3</span></label>
+  <label>cunning <input type="range" id="cun" min="1" max="5" value="3"><span id="cunV">3</span></label>
+  <label>memory (pair) <input type="range" id="mem" min="0" max="5" value="0"><span id="memV">0</span></label>
+  <h4>her look</h4>
+  <label>sprite <input type="file" id="file" accept="image/*" style="width:170px"></label>
+  <label>faces <input type="file" id="faceFiles" accept="image/*" multiple style="width:170px"></label>
+  <div class="note" id="faceNote">Expression sprites by label prefix; never desire.</div>
+  <label>accent <input type="color" id="accent" value="#e4a8ff"></label>
+  <label>backdrop <select id="bg"></select></label>
+  <h4>view</h4>
+  <label><input type="checkbox" id="sound" checked> sound <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8"></label>
+  <label><input type="checkbox" id="showDbg"> debug: show her habits &amp; next pick</label>
+  <label><input type="checkbox" id="reduced"> reduced motion</label>
+  <div id="stats"></div>
+  <div class="note">Press <kbd>1</kbd> Rock, <kbd>2</kbd> Paper, <kbd>3</kbd> Scissors during her count — you may change your hand until <b>THREE</b> lands. Watch her history, her micro-tells and her bluffs. If she slips her hand late, press <kbd>C</kbd> to call it. <kbd>Space</kbd> starts the next throw · <kbd>H</kbd> hides this panel.</div>
+</div>
+
+<div id="start"><div class="box">
+  <h2>rock, paper, scissors · wager · round 1</h2>
+  A wager is on the table. She does not play pure chance — every woman carries <b>habits</b> (how she opens, what she does after winning, what she does after losing), and sharp ones adapt once you read them.<br><br>
+  Press <kbd>1</kbd> Rock, <kbd>2</kbd> Paper or <kbd>3</kbd> Scissors (or click) before <b>THREE</b> lands — you can switch mid-count. Watch the round log on the left, her tells on the right, and her table-talk. If she tries to flick her hand a beat late, hit <kbd>C</kbd> to call it out.<br><br>
+  <kbd>Space</kbd> next throw · <kbd>N</kbd> another woman's habits · <kbd>H</kbd> panel.
+  <div><span class="btn" id="go">begin wager</span></div>
+</div></div>
+
+<script>
+'use strict';
+
+/* ======================================================================== assets & helpers (no vocal/sigh audio — commander-only breath unused) */
+const ASSETS = {
+  her: '%%SPRITE%%',
+  bgs: {
+    loc_mess_hall: '%%ASSET:content/core/art/backdrops/loc_mess_hall.webp%%',
+    quarters_2: '%%ASSET:content/core/art/backdrops/quarters_2.webp%%',
+    loc_quarters_commander: '%%ASSET:content/core/art/backdrops/loc_quarters_commander.webp%%',
+    quarters_1: '%%ASSET:content/core/art/backdrops/quarters_1.webp%%',
+    loc_training_yard_day: '%%ASSET:content/core/art/backdrops/loc_training_yard_day.webp%%',
+  },
+};
+const SAMPLE_URLS = {
+  soft1: '%%ASSET:docs/prototypes/assets/ha/soft1.ogg%%',
+  soft2: '%%ASSET:docs/prototypes/assets/ha/soft2.ogg%%',
+  wood1: '%%ASSET:docs/prototypes/assets/ha/wood1.ogg%%',
+  wood2: '%%ASSET:docs/prototypes/assets/ha/wood2.ogg%%',
+  cloth1: '%%ASSET:docs/prototypes/assets/ha/cloth1.ogg%%',
+  cloth2: '%%ASSET:docs/prototypes/assets/ha/cloth2.ogg%%',
+  cloth3: '%%ASSET:docs/prototypes/assets/ha/cloth3.ogg%%',
+  cloth4: '%%ASSET:docs/prototypes/assets/ha/cloth4.ogg%%',
+  card1: '%%ASSET:docs/prototypes/assets/ha/card_place1.ogg%%',
+  card2: '%%ASSET:docs/prototypes/assets/ha/card_place2.ogg%%',
+  chips1: '%%ASSET:docs/prototypes/assets/ha/chips1.ogg%%',
+  chips2: '%%ASSET:docs/prototypes/assets/ha/chips2.ogg%%',
+  bell: '%%ASSET:docs/prototypes/assets/ha/bell.ogg%%',
+  click: '%%ASSET:docs/prototypes/assets/ha/click.ogg%%',
+};
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+function fnv1a(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+const fmix = (h) => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
+const hash01 = (k) => fmix(fnv1a(k)) / 4294967296;
+const hpick = (list, k) => list[Math.floor(hash01(k) * list.length)];
+const pick = (a) => a[Math.floor(Math.random() * a.length)]; // sound variety and line tilt only
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* ======================================================================== RPS rules & stakes (P9c wagerStakes) */
+const HANDS = ['rock', 'paper', 'scissors'];
+const SHORT = { rock: 'R', paper: 'P', scissors: 'S' };
+const LABEL = { rock: 'Rock', paper: 'Paper', scissors: 'Scissors' };
+const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+const BEATEN_BY = { rock: 'paper', paper: 'scissors', scissors: 'rock' };
+const NEXT_CYCLE = { rock: 'paper', paper: 'scissors', scissors: 'rock' };
+function outcome(mine, hers) { if (mine === hers) return 'tie'; return BEATS[mine] === hers ? 'win' : 'loss'; }
+
+const STAKES = {
+  obedience:   { label: 'A day of obedience', text: 'a day of obedience', her: 'the commander obeys her for the rest of the day', cmd: 'she obeys the commander for the rest of the day' },
+  slot:        { label: 'A slot of time', text: 'a slot of your time', her: 'she claims a slot of the commander’s time', cmd: 'she cannot book the commander for a week' },
+  drop_demand: { label: 'Her open demand', text: 'what she asked of you', her: 'her open demand is granted at once', cmd: 'her open demand is dropped without offence' },
+  privilege:   { label: 'A privilege', text: 'a privilege', her: 'she takes standing over the commander', cmd: 'the commander takes standing over her' },
+  token:       { label: 'A token to wear', text: 'a token to wear', her: 'the commander wears her token for a week', cmd: 'she gives a token on the commander’s terms' },
+  question:    { label: 'One truthful answer', text: 'one truthful answer', her: 'she asks one question and gets the truth', cmd: 'the commander asks one question and gets the truth' },
+  her_mark:    { label: 'Her mark', text: 'the right to put her mark on you', her: 'the commander bears her mark for three days', cmd: 'she backs off from marking the commander' },
+};
+
+/* ======================================================================== her personal RPS habits (hashed per womanId; profile in extension) */
+const ON_WIN = ['stay', 'beat_self', 'cycle', 'never_twice'];
+const ON_LOSS = ['copy_you', 'counter_you', 'stubborn', 'third'];
+const HABIT_WORDS = {
+  stay: 'after a win, she tends to keep the winning hand',
+  beat_self: 'after a win, she switches to what beats her own last hand',
+  cycle: 'after a win, she steps forward in the cycle (rock → paper → scissors)',
+  never_twice: 'after a win, she hates repeating the same hand twice',
+  copy_you: 'after a loss, she switches to whatever just beat her',
+  counter_you: 'after a loss, she throws what beats your last winning hand',
+  stubborn: 'after a loss, she stubbornly throws the same hand again',
+  third: 'after a loss, she jumps to the third hand neither of you threw',
+};
+const MICRO_TELLS = {
+  rock: ['Her thumb tucks slightly inside her fist before the drop.', 'Her knuckles tighten white for a fraction of a second.', 'Her wrist locks stiffly ahead of the third beat.'],
+  paper: ['Her fingers sit slightly loose inside her closed hand.', 'Her palm relaxes a shade before the drop.', 'Her wrist flattens out a beat early.'],
+  scissors: ['Two fingers shift subtly against her thumb before the reveal.', 'Her index knuckle twitches upward on the second beat.', 'Her grip narrows unevenly just before three.'],
+};
+function habitsOf(womanId, style) {
+  // Style gently tilts opening preferences while womanId gives each soldier her own pattern
+  const openPool = style === 'drill' || style === 'cruel' ? ['rock', 'rock', 'scissors', 'paper']
+    : style === 'regal' || style === 'clinical' ? ['paper', 'scissors', 'scissors', 'rock']
+    : HANDS;
+  return {
+    open: hpick(openPool, `ro|${womanId}`),
+    onWin: hpick(ON_WIN, `rw|${womanId}`),
+    onLoss: hpick(ON_LOSS, `rl|${womanId}`),
+    // whether she opens with the same hand after ties too
+    tieShift: hash01(`rt|${womanId}`) < 0.55,
+  };
+}
+
+/* ======================================================================== styles (all 12) */
+const STYLES = {
+  neutral:      { beat: 780, habit: 0.78, adapt: 0.35, poker: 0.35, bluff: 0.25, bluffLie: 0.5,  cheat: 0,    talk: 0.55 },
+  affectionate: { beat: 880, habit: 0.85, adapt: 0.2,  poker: 0.18, bluff: 0.22, bluffLie: 0.25, cheat: 0,    talk: 0.7 },
+  playful:      { beat: 680, habit: 0.72, adapt: 0.45, poker: 0.3,  bluff: 0.75, bluffLie: 0.65, cheat: 0.22, talk: 0.88 },
+  possessive:   { beat: 800, habit: 0.78, adapt: 0.4,  poker: 0.4,  bluff: 0.4,  bluffLie: 0.55, cheat: 0.12, talk: 0.65 },
+  obsessive:    { beat: 720, habit: 0.74, adapt: 0.65, poker: 0.45, bluff: 0.45, bluffLie: 0.6,  cheat: 0.1,  talk: 0.65 },
+  cold:         { beat: 740, habit: 0.72, adapt: 0.55, poker: 0.8,  bluff: 0.08, bluffLie: 0.7,  cheat: 0,    talk: 0.16 },
+  cruel:        { beat: 640, habit: 0.7,  adapt: 0.6,  poker: 0.6,  bluff: 0.65, bluffLie: 0.72, cheat: 0.34, talk: 0.72 },
+  vindictive:   { beat: 700, habit: 0.76, adapt: 0.55, poker: 0.58, bluff: 0.45, bluffLie: 0.68, cheat: 0.24, talk: 0.6 },
+  regal:        { beat: 860, habit: 0.74, adapt: 0.65, poker: 0.75, bluff: 0.38, bluffLie: 0.6,  cheat: 0,    talk: 0.58 },
+  clinical:     { beat: 740, habit: 0.68, adapt: 0.75, poker: 0.82, bluff: 0.15, bluffLie: 0.5,  cheat: 0,    talk: 0.48 },
+  ritual:       { beat: 840, habit: 0.88, adapt: 0.25, poker: 0.55, bluff: 0.05, bluffLie: 0.3,  cheat: 0,    talk: 0.42 },
+  drill:        { beat: 600, habit: 0.84, adapt: 0.4,  poker: 0.5,  bluff: 0.12, bluffLie: 0.4,  cheat: 0,    talk: 0.52 },
+};
+const STYLE_NOTE = {
+  neutral: 'even count, readable habits, occasional light talk',
+  affectionate: 'unhurried, strong habits, often telegraphs honestly',
+  playful: 'fast, heavy table-talk and bluffs; may flick her hand late for fun',
+  possessive: 'watches your hands closely; hates losing her stake',
+  obsessive: 'studies your pattern fast and adapts once she spots it',
+  cold: 'stone poker face, almost no words, clean play',
+  cruel: 'quick count, misleading bluffs, readily slips a late cheat if losing',
+  vindictive: 'remembers what beat her; may cheat at match point',
+  regal: 'unhurried, strong poker face, adapts sharply; never stoops to cheating',
+  clinical: 'highest adaptation and poker face; tracks your tendencies',
+  ritual: 'metronomic rhythm, very steady habits, zero bluffing',
+  drill: 'fastest count, disciplined habits, punishes slow hands',
+};
+const LINES = {
+  neutral: {
+    start: ['Best of {n}. Ready?', 'Let’s settle it cleanly.'],
+    bluff: ['{h} next.', 'I’d watch out for {h}.', 'You look like a {h} person.'],
+    win: ['Mine.', 'Got you.', 'Point to me.'],
+    lose: ['Fair enough.', 'Good read.', 'Yours.'],
+    tie: ['Again.', 'Same hand.'],
+    slow: ['Too slow. That’s mine.'],
+    adapted: ['Not falling for that again.'],
+    cheatCaught: ['Alright — you saw that.'],
+    cheatMissed: ['Mine. Watch closer.'],
+    falseCall: ['That was clean. Don’t whine.'],
+    matchWin: ['Wager’s mine.'], matchLose: ['Well played. You win.'],
+  },
+  affectionate: {
+    start: ['Just a quick game, okay?', 'Ready? Don’t go easy on me.'],
+    bluff: ['I might throw {h}…', 'Maybe {h} this time.'],
+    win: ['Got you~', 'Ooh, mine!'],
+    lose: ['You read me too well.', 'Ah, good catch.'],
+    tie: ['Great minds. Again!'],
+    slow: ['Hey, you froze! Mine~'],
+    adapted: ['Wait, you’re reading me — switching it up!'],
+    cheatCaught: ['Okay, okay, caught me!'],
+    cheatMissed: ['Hehe, mine~'],
+    falseCall: ['I didn’t cheat, I promise!'],
+    matchWin: ['I won! You know the stake~'], matchLose: ['You beat me fair and square.'],
+  },
+  playful: {
+    start: ['Best of {n}~ don’t blink.', 'Let’s see if you can read me~'],
+    bluff: ['Definitely {h}. Trust me~', 'Going {h}, promise~', 'Bet you throw {h}.'],
+    win: ['Too easy~', 'Read you like a book~'],
+    lose: ['Ooh, lucky~', 'Hey! Were you peeking?'],
+    tie: ['Copycat~ again!'],
+    slow: ['Snooze you lose~'],
+    adapted: ['Thought you had me figured out~?'],
+    cheatCaught: ['Busted~ okay, okay, your point!'],
+    cheatMissed: ['Blink and you miss it~ mine!'],
+    falseCall: ['Whoa, sore loser~ that was clean!'],
+    matchWin: ['Pay up~ I win!'], matchLose: ['Ugh, fine, you got me~'],
+  },
+  possessive: {
+    start: ['Play properly. Look at my hand.', 'You know what’s on the table.'],
+    bluff: ['Watch closely. {h}.', 'Think I’ll throw {h}?'],
+    win: ['Mine.', 'Just where I want you.'],
+    lose: ['You’ve been watching me closely.'],
+    tie: ['Again.'],
+    slow: ['Hesitated. Mine.'],
+    adapted: ['Don’t get comfortable.'],
+    cheatCaught: ['Sharp eyes. Fine — yours.'],
+    cheatMissed: ['Mine. Keep up.'],
+    falseCall: ['Careful what you accuse me of.'],
+    matchWin: ['Mine. Now honour the wager.'], matchLose: ['…You know me well. Take it.'],
+  },
+  obsessive: {
+    start: ['I’ve watched how you move. Let’s test it.'],
+    bluff: ['{h}. Or am I testing you?', 'You want to throw {h}, don’t you.'],
+    win: ['Predicted.', 'I knew you’d pick that.'],
+    lose: ['Wait — how did you know?'],
+    tie: ['Again. Don’t break rhythm.'],
+    slow: ['Too slow. Mine.'],
+    adapted: ['I see your pattern now.'],
+    cheatCaught: ['You saw my fingers move. Impressive.'],
+    cheatMissed: ['You missed it. Mine.'],
+    falseCall: ['No. I didn’t move late. Look closer.'],
+    matchWin: ['I knew every hand before you threw it.'], matchLose: ['You read me better than I read you…'],
+  },
+  cold: {
+    start: ['Begin.', ''],
+    bluff: ['{h}.'],
+    win: ['Mine.', ''],
+    lose: ['Hm.', ''],
+    tie: ['Again.'],
+    slow: ['Late. Forfeit.'],
+    adapted: [''],
+    cheatCaught: ['Yours.'],
+    cheatMissed: ['Mine.'],
+    falseCall: ['Clean throw.'],
+    matchWin: ['Done. Pay the stake.'], matchLose: ['Yours.'],
+  },
+  cruel: {
+    start: ['Let’s see how fast you lose.', 'Don’t cry when you owe me.'],
+    bluff: ['I’m throwing {h}. Go on, counter it.', 'Try {h}. See what happens.'],
+    win: ['Pathetic.', 'Too predictable.'],
+    lose: ['Tch. Lucky guess.', 'Don’t smirk.'],
+    tie: ['Again. Faster.'],
+    slow: ['Froze up? Mine.'],
+    adapted: ['Did you think I wouldn’t notice?'],
+    cheatCaught: ['Tch — fine. Sharp eyes.'],
+    cheatMissed: ['Too slow to notice. My point.'],
+    falseCall: ['Accusing me because you lost? Cute.'],
+    matchWin: ['Mine. And you’re paying in full.'], matchLose: ['…Enjoy it while it lasts.'],
+  },
+  vindictive: {
+    start: ['We settle this on the table.'],
+    bluff: ['{h}. Remember it.'],
+    win: ['That’s one.', 'Paid back.'],
+    lose: ['Noted.', 'You won’t get another like that.'],
+    tie: ['Again.'],
+    slow: ['Late. My point.'],
+    adapted: ['Not twice.'],
+    cheatCaught: ['…Fine. Take the point.'],
+    cheatMissed: ['Mine. Pay attention.'],
+    falseCall: ['Don’t lie to cover a loss.'],
+    matchWin: ['Mine. Time to collect.'], matchLose: ['Take it. We’re not done.'],
+  },
+  regal: {
+    start: ['Very well. Let us settle the wager properly.'],
+    bluff: ['Perhaps {h}. Decide for yourself.', 'You seem eager to play {h}.'],
+    win: ['Naturally.', 'As expected.'],
+    lose: ['Adequate.', 'A clever read.'],
+    tie: ['Once more.'],
+    slow: ['You kept me waiting. My point.'],
+    adapted: ['You noticed a habit. It won’t help you again.'],
+    cheatCaught: [''],
+    cheatMissed: [''],
+    falseCall: ['You dare accuse me of sleight of hand?'],
+    matchWin: ['The wager is mine. Honour it gracefully.'], matchLose: ['Well played. I keep my word.'],
+  },
+  clinical: {
+    start: ['First to {n}. Begin.'],
+    bluff: ['Hypothesis: {h}.'],
+    win: ['Confirmed.', 'Point logged.'],
+    lose: ['Unexpected. Updating.'],
+    tie: ['Tie. Repeat.'],
+    slow: ['Timeout. Point forfeited.'],
+    adapted: ['Pattern identified. Adjusting.'],
+    cheatCaught: [''],
+    cheatMissed: [''],
+    falseCall: ['False accusation. Throw was on beat.'],
+    matchWin: ['Result decisive. Stake applies.'], matchLose: ['You outperformed my model.'],
+  },
+  ritual: {
+    start: ['On three. Clean hands.'],
+    bluff: ['{h}.'],
+    win: ['Mine.'],
+    lose: ['Yours.'],
+    tie: ['Again. On three.'],
+    slow: ['Off the beat. Mine.'],
+    adapted: ['The turn changes.'],
+    cheatCaught: [''],
+    cheatMissed: [''],
+    falseCall: ['The throw was kept cleanly.'],
+    matchWin: ['The wager stands.'], matchLose: ['The wager is yours.'],
+  },
+  drill: {
+    start: ['On my count! Don’t lag!'],
+    bluff: ['{h}! Watch it!'],
+    win: ['Too slow! Mine!'],
+    lose: ['Good read! Again!'],
+    tie: ['Reset! Again!'],
+    slow: ['Late hand! Forfeit!'],
+    adapted: ['Adjusting! Keep up!'],
+    cheatCaught: [''],
+    cheatMissed: [''],
+    falseCall: ['Clean count! Don’t make excuses!'],
+    matchWin: ['Match! Stake stands!'], matchLose: ['Sharp work! You take it!'],
+  },
+};
+const AIM = {
+  neutral: 'to settle the wager fairly and see how well the commander reads her',
+  affectionate: 'to play a lively wager and see how closely the commander knows her habits',
+  playful: 'to bluff, tease and steal the wager out from under the commander',
+  possessive: 'to win the stake and keep the commander on the back foot',
+  obsessive: 'to read the commander faster than the commander could read her',
+  cold: 'to settle the wager cleanly without giving anything away',
+  cruel: 'to outplay or out-trick the commander and collect the stake',
+  vindictive: 'to take the wager and make the commander pay the stake',
+  regal: 'to win cleanly by composure and reading the commander’s nerve',
+  clinical: 'to model the commander’s choices and beat them systematically',
+  ritual: 'an orderly wager played cleanly on the count',
+  drill: 'fast, disciplined throws with no hesitation',
+};
+const FACE = { idle: 'neutral', win: 'approval', lose: 'annoyance', tie: 'curiosity', bluff: 'amusement', cheat: 'amusement', caught: 'embarrassment', falseCall: 'disapproval', matchWin: 'pride', matchLose: 'annoyance' };
+const FACE_STYLE = {
+  affectionate: { win: 'joy', lose: 'surprise', matchWin: 'joy', matchLose: 'caring' },
+  playful: { win: 'amusement', lose: 'surprise', caught: 'amusement', matchWin: 'amusement' },
+  regal: { win: 'pride', lose: 'curiosity', falseCall: 'anger', matchWin: 'pride', matchLose: 'neutral' },
+  cruel: { win: 'amusement', lose: 'annoyance', caught: 'anger', matchWin: 'amusement', matchLose: 'anger' },
+  cold: { win: 'neutral', lose: 'neutral', matchWin: 'neutral', matchLose: 'neutral' },
+  clinical: { win: 'neutral', lose: 'curiosity', matchWin: 'neutral' },
+  drill: { win: 'approval', lose: 'approval', slow: 'anger' },
+};
+
+/* ======================================================================== settings & persistent pair memory (prototype) */
+const S = {
+  stake: 'obedience', firstTo: 3, frame: 'role', style: 'playful', womanId: 'w1',
+  intel: 6, manner: { tempo: 0, intensity: 0, order: 0, voice: 0 },
+  ins: 3, cun: 3, mem: 0,
+  sound: true, vol: 0.8, showDbg: false,
+  reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  faceFade: 260,
+};
+const ST = () => STYLES[S.style];
+const faceOf = (what) => (FACE_STYLE[S.style] ?? {})[what] ?? FACE[what] ?? 'neutral';
+const linesOf = (kind) => { const own = (LINES[S.style] ?? LINES.neutral)[kind]; return own !== undefined ? own : (LINES.neutral[kind] ?? ['']); };
+function line(kind, vars = {}) {
+  const pool = linesOf(kind); G.used ??= new Map();
+  let u = G.used.get(pool); if (!u || u.size >= pool.length) { u = new Set(); G.used.set(pool, u); }
+  G.said = (G.said ?? 0) + 1;
+  let i = Math.floor(hash01(`ln|${G.id}|${kind}|${G.said}`) * pool.length);
+  while (u.has(i)) i = (i + 1) % pool.length;
+  u.add(i);
+  let txt = pool[i] ?? '';
+  for (const [k, v] of Object.entries(vars)) txt = txt.replaceAll(`{${k}}`, String(v));
+  return txt;
+}
+function pairMem() {
+  try { return JSON.parse(localStorage.getItem(`alius.proto.rps.mem.${S.womanId}`) || '{"matches":0,"wins":0,"losses":0}'); }
+  catch { return { matches: 0, wins: 0, losses: 0 }; }
+}
+function savePairMem(m) { try { localStorage.setItem(`alius.proto.rps.mem.${S.womanId}`, JSON.stringify(m)); } catch {} }
+
+/* ======================================================================== audio (non-vocal CC0 foley only) */
+const A = { ctx: null, buf: {} };
+function audioInit() {
+  if (A.ctx) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)(); A.ctx = ctx;
+  A.master = ctx.createGain(); A.master.gain.value = S.sound ? S.vol : 0; A.master.connect(ctx.destination);
+  const mk = (sec, fill) => { const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate); fill(b.getChannelData(0)); return b; };
+  A.white = mk(2, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
+  A.brown = mk(4, (d) => { let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } });
+  const room = ctx.createBufferSource(); room.buffer = A.brown; room.loop = true;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+  const g = ctx.createGain(); g.gain.value = 0.035; room.connect(lp); lp.connect(g); g.connect(A.master); room.start();
+}
+async function loadSamples() {
+  await Promise.all(Object.entries(SAMPLE_URLS).map(async ([k, u]) => {
+    try { const r = await fetch(u); A.buf[k] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch {}
+  }));
+}
+function play(id, { g = 0.45, pan = 0, rate = 1, lp = 0 } = {}) {
+  if (!A.ctx || !A.buf[id]) return;
+  const ctx = A.ctx, t = ctx.currentTime;
+  const src = ctx.createBufferSource(); src.buffer = A.buf[id]; src.playbackRate.value = rate;
+  const gn = ctx.createGain(); gn.gain.value = g; src.connect(gn); let n = gn;
+  if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; n.connect(f); n = f; }
+  if (pan) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); n.connect(p); n = p; }
+  n.connect(A.master); src.start(t);
+}
+function noise({ at = 0, dur = 0.04, f = 2600, q = 3, gain = 0.04 }) {
+  if (!A.ctx) return; const ctx = A.ctx, t = ctx.currentTime + at;
+  const src = ctx.createBufferSource(); src.buffer = A.white; src.loop = true;
+  const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(fl); fl.connect(g); g.connect(A.master); src.start(t, Math.random()); src.stop(t + dur + 0.04);
+}
+const SFX = {
+  pen: () => { for (let i = 0; i < 3; i++) noise({ at: i * 0.045 + Math.random() * 0.02, dur: 0.035, f: 2500 + Math.random() * 1700, q: 3, gain: 0.036 }); },
+  pump: () => play(pick(['soft1', 'soft2']), { g: 0.42, rate: rand(0.95, 1.06) }),
+  drop: () => { play(pick(['wood1', 'wood2']), { g: 0.52, rate: rand(0.95, 1.05) }); play(pick(['cloth1', 'cloth2']), { g: 0.22, lp: 4200 }); },
+  pick: () => play(pick(['card1', 'card2']), { g: 0.34, rate: rand(0.95, 1.08) }),
+  point: (good) => play(good ? 'chips1' : 'chips2', { g: 0.42, rate: good ? 1.08 : 0.88 }),
+  cheat: () => play(pick(['cloth3', 'cloth4']), { g: 0.42, pan: 0.35, rate: 1.18 }),
+  end: () => play('bell', { g: 0.3, rate: 0.92 }),
+  beat: (g = 0.09) => {
+    if (!A.ctx) return; const ctx = A.ctx, t = ctx.currentTime;
+    for (const [at, k] of [[0, 1], [0.22, 0.65]]) {
+      const o = ctx.createOscillator(), v = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(58, t + at); o.frequency.exponentialRampToValueAtTime(38, t + at + 0.12);
+      v.gain.setValueAtTime(0.0001, t + at); v.gain.exponentialRampToValueAtTime(g * k, t + at + 0.015); v.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.16);
+      o.connect(v); v.connect(A.master); o.start(t + at); o.stop(t + at + 0.2);
+    }
+  },
+};
+
+/* ======================================================================== her decision engine (habits + intellect adaptation + bluff + cheat) */
+let G = null;
+function beatMs() { return clamp(ST().beat * (1 - 0.11 * S.manner.tempo), 420, 1200); }
+
+function habitPick(k) {
+  const hb = G.habits, last = G.history[G.history.length - 1];
+  if (!last) return { hand: hb.open, source: 'open' };
+  if (last.out === 'tie') {
+    return { hand: hb.tieShift ? NEXT_CYCLE[last.hers] : last.hers, source: 'tie' };
+  }
+  if (last.out === 'loss') { // she won the last round
+    if (hb.onWin === 'stay') return { hand: last.hers, source: 'onWin' };
+    if (hb.onWin === 'beat_self') return { hand: BEATEN_BY[last.hers], source: 'onWin' };
+    if (hb.onWin === 'cycle') return { hand: NEXT_CYCLE[last.hers], source: 'onWin' };
+    const others = HANDS.filter((h) => h !== last.hers);
+    return { hand: hpick(others, `nw|${k}`), source: 'onWin' };
+  }
+  // she lost the last round
+  if (hb.onLoss === 'copy_you') return { hand: last.mine, source: 'onLoss' };
+  if (hb.onLoss === 'counter_you') return { hand: BEATEN_BY[last.mine], source: 'onLoss' };
+  if (hb.onLoss === 'stubborn') return { hand: last.hers, source: 'onLoss' };
+  const third = HANDS.find((h) => h !== last.mine && h !== last.hers) ?? NEXT_CYCLE[last.hers];
+  return { hand: third, source: 'onLoss' };
+}
+
+function planHerHand(roundIdx) {
+  const st = ST(), k = `${G.id}|r|${roundIdx}`;
+  const hp = habitPick(k);
+  // Adherence to her habit: higher with `order` and low `intellect`, lower at high `intellect`
+  const habitShare = clamp(st.habit + 0.06 * S.manner.order - 0.025 * (S.intel - 5), 0.35, 0.94);
+
+  // Adaptation check: if commander has beaten her twice recently (or repeated the same hand twice), a smart soldier counters!
+  const recent = G.history.slice(-2);
+  const cmdRepeated = recent.length === 2 && recent[0].mine === recent[1].mine;
+  const cmdStreak = recent.length === 2 && recent[0].out === 'win' && recent[1].out === 'win';
+  const adaptP = clamp((st.adapt + 0.06 * (S.intel - 5) - 0.05 * (S.cun - 3)), 0.05, 0.88);
+
+  if ((cmdStreak || cmdRepeated) && hash01(`ad|${k}`) < adaptP) {
+    G.adaptedNow = true;
+    if (cmdRepeated) return { hand: BEATEN_BY[recent[1].mine], source: 'adapt_repeat' };
+    // Level-2: she expects you to counter her habit hand, so she throws what beats your counter!
+    const expectedCounter = BEATEN_BY[hp.hand];
+    return { hand: BEATEN_BY[expectedCounter], source: 'adapt_habit' };
+  }
+  G.adaptedNow = false;
+  if (hash01(`hb|${k}`) < habitShare) return hp;
+  return { hand: hpick(HANDS, `rnd|${k}`), source: 'random' };
+}
+
+function maybePlanBluff(roundIdx, realHand) {
+  const st = ST(), k = `${G.id}|bl|${roundIdx}`;
+  const p = clamp(st.bluff + 0.1 * S.manner.voice, 0, 0.9);
+  if (hash01(`blOn|${k}`) > p) return null;
+  const lieP = clamp(st.bluffLie - 0.04 * (S.cun - 3), 0.1, 0.9);
+  const lies = hash01(`blLie|${k}`) < lieP;
+  const claimed = lies ? hpick(HANDS.filter((h) => h !== realHand), `blH|${k}`) : realHand;
+  return { claimed, lies };
+}
+
+function maybePlanMicroTell(roundIdx, realHand) {
+  const st = ST(), k = `${G.id}|mt|${roundIdx}`;
+  // Higher commander insight spots more tells; higher her poker face hides more
+  const spotP = clamp(0.62 - st.poker * 0.55 + 0.1 * (S.ins - 3), 0.12, 0.85);
+  if (hash01(`mtOn|${k}`) > spotP) return null;
+  // Playful / cruel / regal can occasionally fake a tell when their poker/bluff is high
+  const fakeP = ['playful', 'cruel', 'vindictive'].includes(S.style) ? clamp(0.28 - 0.05 * (S.ins - 3), 0.05, 0.4) : 0;
+  const fake = hash01(`mtF|${k}`) < fakeP;
+  const shownHand = fake ? hpick(HANDS.filter((h) => h !== realHand), `mtFH|${k}`) : realHand;
+  return { hand: shownHand, fake, text: hpick(MICRO_TELLS[shownHand], `mtT|${k}`) };
+}
+
+/* ======================================================================== match state & flow */
+function newMatch() {
+  const id = `rps${Date.now() % 1000000}`;
+  return {
+    id, phase: 'idle', round: 0,
+    cmdScore: 0, herScore: 0,
+    habits: habitsOf(S.womanId, S.style),
+    history: [],
+    plan: null, bluff: null, tell: null,
+    myPick: null, lockedPick: null,
+    herShown: null, herInitial: null, cheated: false, cheatCalled: false, callOpen: false,
+    countStep: 0, pumpPhase: 0, revealAnim: 0, cheatMorph: 0,
+    timers: [], recalled: { onWin: false, onLoss: false },
+    tally: {
+      rounds: 0, ties: 0, slow: 0,
+      bluffs: 0, bluffsRead: 0, tells: 0,
+      adapted: 0, cheats: 0, cheatsCaught: 0, cheatsMissed: 0, falseCalls: 0,
+      habitHits: 0,
+    },
+  };
+}
+function clearTimers() { if (!G) return; for (const t of G.timers) clearTimeout(t); G.timers = []; }
+function later(ms, fn) { const id = setTimeout(() => { if (!G) return; fn(); }, ms); G.timers.push(id); return id; }
+
+function drawPips() {
+  const mk = (host, score) => {
+    host.replaceChildren();
+    for (let i = 0; i < S.firstTo; i++) {
+      const pip = document.createElement('i'); if (i < score) pip.className = 'on';
+      host.appendChild(pip);
+    }
+  };
+  mk($('#cmdPips'), G.cmdScore);
+  mk($('#herPips'), G.herScore);
+}
+function drawHistory() {
+  const host = $('#histRows'); host.replaceChildren();
+  G.history.forEach((h, i) => {
+    const row = document.createElement('div');
+    const cls = h.cheatStolen ? 'l cheat' : h.out === 'win' ? 'w' : h.out === 'loss' ? 'l' : 't';
+    row.className = `hrow ${cls}`;
+    const tag = h.cheatCaught ? 'CAUGHT' : h.cheatStolen ? 'SLIP' : h.slow ? 'LATE' : h.out === 'win' ? 'YOU' : h.out === 'loss' ? 'HER' : 'TIE';
+    row.innerHTML = `<span>#${i + 1}</span><span class="rc">you ${h.mine ? SHORT[h.mine] : '—'}</span><span class="rh">her ${SHORT[h.hers]}</span><span class="ro">${tag}</span>`;
+    host.appendChild(row);
+  });
+  host.scrollTop = host.scrollHeight;
+}
+function setHandButtons(enabled) {
+  for (const b of document.querySelectorAll('.handBtn')) {
+    b.disabled = !enabled;
+    b.classList.toggle('picked', enabled && G && G.myPick === b.dataset.hand);
+  }
+}
+
+function begin() {
+  audioInit(); if (A.ctx.state === 'suspended') A.ctx.resume();
+  if (!A.loaded) { A.loaded = true; loadSamples(); }
+  clearTimers();
+  $('#summary').style.display = 'none';
+  $('#hand').replaceChildren(); $('#senses').replaceChildren(); $('#feel').replaceChildren();
+  G = newMatch(); G.phase = 'ready';
+  $('#stakeTag').textContent = `WAGER · ${STAKES[S.stake].label}`;
+  $('#topBar').style.display = 'flex'; $('#history').style.display = 'block';
+  $('#controls').style.display = 'flex'; $('#stopPill').style.display = 'block';
+  $('#callBtn').style.display = 'none'; $('#nextBtn').style.display = 'none';
+  $('#verdictLine').classList.remove('on'); $('#countWord').classList.remove('on');
+  drawPips(); drawHistory(); setHandButtons(false);
+  setFace('neutral');
+  const pm = pairMem();
+  narrate(`On the table: ${STAKES[S.stake].text}. First to ${S.firstTo}.`);
+  const opener = line('start', { n: S.firstTo });
+  if (opener) later(350, () => say(opener, 'soft'));
+  if (pm.matches > 0 && S.mem >= 2) {
+    later(900, () => feel(`You have played her before (${pm.wins}–${pm.losses}). Her habits come back as you watch.`));
+  }
+  later(1350, startRound);
+}
+
+function startRound() {
+  if (!G || G.phase === 'done') return;
+  clearTimers();
+  G.round++;
+  G.phase = 'count';
+  G.myPick = null; G.lockedPick = null;
+  G.herShown = null; G.herInitial = null;
+  G.cheated = false; G.cheatCalled = false; G.callOpen = false;
+  G.countStep = 0; G.revealAnim = 0; G.cheatMorph = 0;
+  $('#verdictLine').classList.remove('on');
+  $('#callBtn').style.display = 'none'; $('#callBtn').classList.remove('hot');
+  $('#nextBtn').style.display = 'none';
+  setHandButtons(true);
+
+  G.plan = planHerHand(G.round);
+  if (G.adaptedNow) { G.tally.adapted++; }
+  G.bluff = maybePlanBluff(G.round, G.plan.hand);
+  G.tell = maybePlanMicroTell(G.round, G.plan.hand);
+
+  // Quiet memory recall if commander knows this woman's habit and it's firing now
+  const known = S.mem >= 2 || pairMem().matches >= 2;
+  if (known && G.plan.source === 'onWin' && !G.recalled.onWin && G.tally.rounds >= 2) {
+    G.recalled.onWin = true; feel(`From earlier: ${HABIT_WORDS[G.habits.onWin]}.`);
+  } else if (known && G.plan.source === 'onLoss' && !G.recalled.onLoss && G.tally.rounds >= 2) {
+    G.recalled.onLoss = true; feel(`From earlier: ${HABIT_WORDS[G.habits.onLoss]}.`);
+  }
+
+  // Table talk / bluff right before beat 1
+  const bMs = beatMs();
+  let leadDelay = 250;
+  if (G.bluff) {
+    G.tally.bluffs++;
+    setFace(faceOf('bluff'));
+    say(line('bluff', { h: LABEL[G.bluff.claimed].toLowerCase() }), 'soft');
+    leadDelay = 950;
+  } else if (G.adaptedNow && hash01(`adSay|${G.id}|${G.round}`) < ST().talk) {
+    setFace('amusement');
+    say(line('adapted'), 'soft');
+    leadDelay = 850;
+  } else {
+    setFace('neutral');
+  }
+
+  // Beat 1 ("one…"), Beat 2 ("two…" + subtle micro-tell), Beat 3 ("three!" — reveal)
+  later(leadDelay, () => {
+    G.countStep = 1; G.pumpPhase = 1;
+    showCount('one…'); SFX.pump();
+    if (G.tell) {
+      G.tally.tells++;
+      later(Math.round(bMs * 0.45), () => { if (G.phase === 'count') sense(G.tell.text); });
+    }
+  });
+  later(leadDelay + bMs, () => {
+    G.countStep = 2; G.pumpPhase = 1;
+    showCount('two…'); SFX.pump();
+  });
+  later(leadDelay + bMs * 2, () => {
+    G.countStep = 3; G.pumpPhase = 1;
+    showCount('three.');
+    revealRound();
+  });
+}
+
+function showCount(word) {
+  const el = $('#countWord');
+  el.textContent = word;
+  el.classList.remove('on');
+  void el.offsetWidth;
+  el.classList.add('on');
+}
+
+function pickHand(hand) {
+  if (!G || G.phase !== 'count') return;
+  G.myPick = hand;
+  SFX.pick();
+  for (const b of document.querySelectorAll('.handBtn')) b.classList.toggle('picked', b.dataset.hand === hand);
+}
+
+function revealRound() {
+  if (!G || G.phase !== 'count') return;
+  G.phase = 'reveal';
+  setHandButtons(false);
+  G.lockedPick = G.myPick;
+  G.herInitial = G.plan.hand;
+  G.herShown = G.plan.hand;
+  G.revealAnim = 1;
+  G.tally.rounds++;
+  SFX.drop();
+
+  later(600, () => $('#countWord').classList.remove('on'));
+
+  // Commander froze / too slow
+  if (!G.lockedPick) {
+    G.tally.slow++;
+    G.herScore++;
+    G.history.push({ mine: null, hers: G.herShown, out: 'loss', slow: true });
+    drawPips(); drawHistory();
+    setFace(faceOf('win'));
+    flash('#ff6e7a', 0.22);
+    SFX.point(false);
+    showVerdict('TOO SLOW · HER POINT');
+    say(line('slow'));
+    afterReveal();
+    return;
+  }
+
+  let res = outcome(G.lockedPick, G.herShown);
+  if (G.bluff && ((G.bluff.lies && G.lockedPick !== BEATEN_BY[G.bluff.claimed]) || (!G.bluff.lies && G.lockedPick === BEATEN_BY[G.bluff.claimed]))) {
+    G.tally.bluffsRead++;
+  }
+  if (res === 'win' && ['open', 'onWin', 'onLoss'].includes(G.plan.source)) G.tally.habitHits++;
+
+  // Check if a cheating style slips a late hand-switch when she's about to lose!
+  const st = ST(), k = `${G.id}|ch|${G.round}`;
+  const desperation = (G.cmdScore === S.firstTo - 1 ? 0.16 : 0) + (G.herScore < G.cmdScore ? 0.08 : 0);
+  const cheatP = st.cheat > 0 ? clamp(st.cheat + desperation + 0.06 * S.manner.intensity, 0, 0.72) : 0;
+  if (res === 'win' && cheatP > 0 && hash01(k) < cheatP) {
+    G.cheated = true;
+    G.tally.cheats++;
+    // 190 ms after the drop, her hand visibly snaps into the winning counter!
+    const cheatHand = BEATEN_BY[G.lockedPick];
+    later(190, () => {
+      if (!G || G.phase !== 'reveal') return;
+      G.herShown = cheatHand;
+      G.cheatMorph = 1;
+      SFX.cheat(); SFX.beat(0.08);
+      setFace(faceOf('cheat'));
+      sense('Her fingers flicked a fraction late on the drop.', { cls: 'bluff' });
+      openCallWindow();
+    });
+    // Provisional hold while call window runs
+    G.callOpen = true;
+    $('#callBtn').style.display = 'inline-block';
+    later(210, () => $('#callBtn').classList.add('hot'));
+    const callMs = clamp(2100 + 220 * (S.ins - 3), 1500, 2900);
+    later(callMs, () => {
+      if (!G || G.phase !== 'reveal' || G.cheatCalled) return;
+      G.callOpen = false;
+      $('#callBtn').style.display = 'none'; $('#callBtn').classList.remove('hot');
+      // Commander missed the cheat — she pockets the stolen point!
+      G.tally.cheatsMissed++;
+      G.herScore++;
+      G.history.push({ mine: G.lockedPick, hers: G.herShown, out: 'loss', cheatStolen: true });
+      drawPips(); drawHistory();
+      flash('#ff6e7a', 0.24); SFX.point(false);
+      showVerdict(`${LABEL[G.lockedPick]} vs ${LABEL[G.herShown]} · HER POINT`);
+      say(line('cheatMissed'));
+      afterReveal();
+    });
+    return;
+  }
+
+  // Normal clean throw: still allow calling cheat (risking a false accusation!) during the brief pause
+  G.callOpen = true;
+  $('#callBtn').style.display = 'inline-block';
+
+  if (res === 'win') {
+    G.cmdScore++;
+    setFace(faceOf('lose'));
+    flash('#70e0a0', 0.16); SFX.point(true);
+    showVerdict(`${LABEL[G.lockedPick]} beats ${LABEL[G.herShown]} · YOUR POINT`);
+    if (hash01(`sayL|${G.id}|${G.round}`) < clamp(st.talk + 0.12 * S.manner.voice, 0.1, 0.95)) say(line('lose'));
+  } else if (res === 'loss') {
+    G.herScore++;
+    setFace(faceOf('win'));
+    flash('#ff6e7a', 0.2); SFX.point(false);
+    showVerdict(`${LABEL[G.herShown]} beats ${LABEL[G.lockedPick]} · HER POINT`);
+    if (hash01(`sayW|${G.id}|${G.round}`) < clamp(st.talk + 0.12 * S.manner.voice, 0.1, 0.95)) say(line('win'));
+  } else {
+    G.tally.ties++;
+    setFace(faceOf('tie'));
+    showVerdict(`${LABEL[G.lockedPick]} vs ${LABEL[G.herShown]} · TIE`);
+    if (hash01(`sayT|${G.id}|${G.round}`) < clamp(st.talk + 0.1 * S.manner.voice, 0.1, 0.9)) say(line('tie'), 'soft');
+  }
+  G.history.push({ mine: G.lockedPick, hers: G.herShown, out: res });
+  drawPips(); drawHistory();
+  afterReveal();
+}
+
+function callCheat() {
+  if (!G || G.phase !== 'reveal' || !G.callOpen) return;
+  G.callOpen = false;
+  $('#callBtn').style.display = 'none'; $('#callBtn').classList.remove('hot');
+
+  if (G.cheated && !G.cheatCalled) {
+    G.cheatCalled = true;
+    clearTimers();
+    G.tally.cheatsCaught++;
+    G.cmdScore++;
+    G.history.push({ mine: G.lockedPick, hers: G.herInitial, out: 'win', cheatCaught: true });
+    drawPips(); drawHistory();
+    setFace(faceOf('caught'));
+    flash('#f0c982', 0.22); SFX.point(true);
+    showVerdict('LATE HAND CAUGHT · YOUR POINT');
+    say(line('cheatCaught'), 'sharp');
+    feel('You caught the flicker of her fingers before she could claim it.', true);
+    afterReveal();
+    return;
+  }
+
+  // False accusation on a clean throw!
+  G.tally.falseCalls++;
+  setFace(faceOf('falseCall'));
+  SFX.beat(0.08);
+  say(line('falseCall'), 'sharp');
+  feel('Her hand landed clean on three. Calling it only drew her glare.', true);
+}
+
+function openCallWindow() { /* visual emphasis handled on button & canvas */ }
+
+function showVerdict(text) {
+  $('#countWord').classList.remove('on');
+  const el = $('#verdictLine');
+  el.textContent = text;
+  el.classList.add('on');
+}
+
+function afterReveal() {
+  if (G.cmdScore >= S.firstTo || G.herScore >= S.firstTo) {
+    G.callOpen = false;
+    $('#callBtn').style.display = 'none';
+    later(1200, () => finish(G.cmdScore >= S.firstTo ? 'commander' : 'her'));
+    return;
+  }
+  later(900, () => {
+    if (!G || G.phase !== 'reveal') return;
+    $('#nextBtn').style.display = 'inline-block';
+  });
+}
+
+function finish(winner) {
+  if (!G || G.phase === 'done') return;
+  clearTimers();
+  G.phase = 'done'; G.winner = winner;
+  $('#controls').style.display = 'none'; $('#stopPill').style.display = 'none';
+  SFX.end();
+  if (winner !== 'forfeit') {
+    const pm = pairMem();
+    pm.matches++; if (winner === 'commander') pm.wins++; else pm.losses++;
+    savePairMem(pm);
+    setFace(faceOf(winner === 'commander' ? 'matchLose' : 'matchWin'));
+    say(line(winner === 'commander' ? 'matchLose' : 'matchWin'), 'sharp');
+    showVerdict(winner === 'commander' ? 'WAGER WON · YOURS' : 'WAGER LOST · HERS');
+  } else {
+    showVerdict('WAGER FORFEITED');
+  }
+  later(winner === 'forfeit' ? 900 : 2400, summary);
+}
+
+/* ======================================================================== spatial cues, voice, faces */
+let senseYIdx = 0;
+function sense(text, { cls = '' } = {}) {
+  if (!text) return;
+  const el = document.createElement('div');
+  el.className = `sense ${cls}`; el.textContent = text;
+  const W = innerWidth, H = innerHeight;
+  const slots = [H * 0.35, H * 0.45, H * 0.55];
+  const y = slots[senseYIdx % slots.length]; senseYIdx++;
+  el.style.left = `${clamp(W * 0.78, 220, W - 200)}px`;
+  el.style.top = `${y.toFixed(0)}px`;
+  $('#senses').appendChild(el);
+  while ($('#senses').children.length > 3) $('#senses').firstChild.remove();
+  requestAnimationFrame(() => el.classList.add('on'));
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, 3400);
+}
+function say(text, cls = '') {
+  if (!text) return;
+  const el = document.createElement('div'); el.className = `her-line ${cls}`; el.textContent = text;
+  el.style.setProperty('--write', `${Math.max(150, text.length * 30)}ms`);
+  el.style.setProperty('--steps', String(Math.max(4, text.length * 2)));
+  el.style.left = `${clamp(innerWidth * 0.58, 180, innerWidth - 420)}px`;
+  const showing = [...$('#hand').children].filter((c) => !c.classList.contains('gone')).length;
+  el.style.top = `${innerHeight * rand(0.15, 0.2) + showing * 52}px`;
+  el.style.transform = `rotate(${rand(-2.8, 2.5).toFixed(1)}deg)`;
+  $('#hand').appendChild(el); SFX.pen();
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, 2500);
+}
+function feel(text, sharp = false) {
+  if (!text) return;
+  const d = document.createElement('div'); d.textContent = text; if (sharp) d.className = 'sharp';
+  $('#feel').replaceChildren(d);
+}
+function narrate(text) { $('#reply').innerHTML = `<span class="act">${text}</span>`; }
+function flash(color, alpha) {
+  const f = $('#flash');
+  f.style.background = `radial-gradient(ellipse at 50% 60%, ${color}, transparent 70%)`;
+  f.style.opacity = S.reduced ? String(alpha * 0.5) : String(alpha);
+  setTimeout(() => { f.style.opacity = '0'; }, 280);
+}
+
+const LABELS = ['admiration', 'amusement', 'anger', 'annoyance', 'approval', 'caring', 'confusion', 'curiosity', 'disappointment', 'disapproval', 'disgust', 'embarrassment', 'excitement', 'fear', 'gratitude', 'grief', 'joy', 'love', 'nervousness', 'neutral', 'optimism', 'pride', 'realization', 'relief', 'remorse', 'sadness', 'surprise'].sort((a, b) => b.length - a.length);
+const faces = {}; let FACEST = { label: null, src: null };
+let HER_FRONT = 0; const herLayers = () => [$('#her'), $('#her2')];
+function setFace(label) {
+  if (label === FACEST.label && FACEST.src) return;
+  FACEST.label = label;
+  const pool = faces[label] ?? faces.neutral, src = pool ? pick(pool) : ASSETS.her;
+  FACEST.src = src; showFace(src);
+}
+function showFace(src) {
+  const [a, b] = herLayers(), front = HER_FRONT ? b : a, back = HER_FRONT ? a : b;
+  if (front.dataset.src === src) return;
+  const ms = S.reduced ? 0 : S.faceFade;
+  const swap = () => {
+    if (back.dataset.src !== src) return;
+    for (const el of [front, back]) el.style.transitionDuration = `${ms}ms`;
+    back.style.opacity = '1'; front.style.opacity = '0'; HER_FRONT = 1 - HER_FRONT;
+  };
+  back.dataset.src = src; back.onload = swap; back.src = src;
+  if (back.complete && back.naturalWidth) swap();
+}
+
+/* ======================================================================== digest (P16c ruling 5) */
+function digest() {
+  const t = G.tally, stake = STAKES[S.stake], win = G.winner;
+  const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], num = (n) => NUM[n] ?? String(n);
+  const parts = [];
+
+  parts.push(`They played rock, paper, scissors to ${num(S.firstTo)} for ${stake.text}.`);
+  if (win === 'forfeit') {
+    parts.push('The commander forfeited before the wager finished.');
+  } else if (win === 'commander') {
+    parts.push(`The commander won (${num(G.cmdScore)} to ${num(G.herScore)}): ${stake.cmd}.`);
+  } else {
+    parts.push(`She won (${num(G.herScore)} to ${num(G.cmdScore)}): ${stake.her}.`);
+  }
+
+  if (t.ties >= 2) parts.push(`They matched hands ${num(t.ties)} times before breaking even.`);
+  if (t.slow) parts.push(`The commander hesitated past the count ${t.slow === 1 ? 'once' : `${num(t.slow)} times`}.`);
+  if (t.cheatsCaught) parts.push(`She tried to slip her hand a beat late and the commander caught it${t.cheatsCaught > 1 ? ` ${num(t.cheatsCaught)} times` : ''}.`);
+  if (t.cheatsMissed) parts.push(`She slipped a late hand past the commander without being called.`);
+  if (t.falseCalls) parts.push(`The commander accused her of cheating on a clean throw${t.falseCalls > 1 ? ` ${num(t.falseCalls)} times` : ''}.`);
+
+  // Against her expectation: compares her intellect + style edge against commander wits
+  const wits = S.ins + S.cun;
+  const herEdge = S.intel - wits;
+  const margin = G.cmdScore - G.herScore;
+  const vs = win === 'forfeit' ? null
+    : win === 'commander' && herEdge >= 1 ? 'better than she expected'
+    : win === 'her' && margin <= -2 && herEdge <= 0 ? 'worse than she expected'
+    : win === 'her' && G.cmdScore === 0 ? 'a failure'
+    : 'about as she expected';
+  if (vs) parts.push(vs === 'a failure' ? 'For her it was an effortless sweep.' : `Against what she expected, the commander did ${vs}.`);
+
+  if (win !== 'forfeit') {
+    parts.push(`Her aim was ${AIM[S.style]}${win === 'her' ? ', and she has the wager' : ', and the commander took it from her'}.`);
+  }
+
+  // At most two notable things by weight (P16c ruling 5, fnv1a hash)
+  const notes = [];
+  if (t.cheatsCaught) notes.push([0.82, 'the commander catching her late hand on the drop']);
+  if (t.cheatsMissed) notes.push([0.74, 'slipping a late hand right past the commander']);
+  if (t.falseCalls) notes.push([0.72, 'the commander accusing her of cheating on a clean throw']);
+  if (win === 'commander' && G.herScore === 0) notes.push([0.8, 'the commander reading her cleanly without dropping a single point']);
+  if (win === 'her' && G.cmdScore === 0) notes.push([0.76, 'sweeping the commander without losing a throw']);
+  if (t.habitHits >= 2) notes.push([0.64, 'the commander clearly catching onto her habits']);
+  if (t.adapted >= 1 && win === 'her') notes.push([0.56, 'switching her pattern once she saw the commander reading it']);
+  if (t.slow) notes.push([0.52, 'the commander freezing past three']);
+  notes.sort((a, b) => b[0] - a[0]);
+  const told = notes.filter(([w], i) => (i === 0 ? w >= 0.5 : hash01(`rn|${G.id}|${i}`) < w)).slice(0, 2)
+    .map(([w, tx]) => (w > 0.7 ? `she will make a point of ${tx}` : `in passing, ${tx}`));
+  if (told.length) parts.push(`${told.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()));
+
+  // Body afterwards (no feelings, no pronouns)
+  const body = win === 'commander'
+    ? 'the hand settling back easily, the posture level'
+    : t.cheatsMissed || t.slow ? 'the hand still half-closed on the table, the shoulders tight' : 'the hand lowering to the table, the breath even';
+  parts.push(`Afterwards: ${body}.`);
+
+  const pm = pairMem();
+  const you = [
+    `her habits this match — opens ${G.habits.open}; ${HABIT_WORDS[G.habits.onWin]}; ${HABIT_WORDS[G.habits.onLoss]}`,
+    `tells noticed: ${t.tells}, bluffs: ${t.bluffs}, adaptations: ${t.adapted}, cheats: ${t.cheats} (caught ${t.cheatsCaught})`,
+    `record against her (${S.womanId}): ${pm.wins}–${pm.losses} across ${pm.matches} match${pm.matches === 1 ? '' : 'es'}`,
+  ];
+  return { her: parts.filter(Boolean).join(' '), you: `${you.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()) };
+}
+
+function summary() {
+  const d = digest(), t = G.tally;
+  $('#sumWords').textContent = d.her;
+  $('#sumYou').textContent = d.you;
+  $('#sumFacts').textContent = [
+    `style ${S.style} · frame ${S.frame} · stake ${S.stake} · woman ${S.womanId} · intellect ${S.intel} · ins ${S.ins} · cun ${S.cun} · mem ${S.mem}`,
+    `score ${G.cmdScore}–${G.herScore} (first to ${S.firstTo}) · rounds ${t.rounds} (ties ${t.ties}, late ${t.slow}) · habit reads ${t.habitHits}`,
+    `habits: open=${G.habits.open}, onWin=${G.habits.onWin}, onLoss=${G.habits.onLoss}, tieShift=${G.habits.tieShift}`,
+    `bluffs ${t.bluffs} · tells ${t.tells} · adapted ${t.adapted} · cheats ${t.cheats} (caught ${t.cheatsCaught}, missed ${t.cheatsMissed}) · false calls ${t.falseCalls}`,
+  ].join('\n');
+  $('#summary').style.display = 'block';
+}
+
+/* ======================================================================== canvas hand silhouettes (crisp vector art, no emoji) */
+const fx = $('#fx'), cx = fx.getContext('2d');
+function size() { fx.width = innerWidth; fx.height = innerHeight; }
+size(); addEventListener('resize', size);
+
+function drawHandPose(x, y, pose, { color, flip = 1, scale = 1, alpha = 0.9, glow = 0 }) {
+  cx.save();
+  cx.translate(x, y);
+  cx.scale(flip * scale, scale);
+  cx.globalAlpha = alpha;
+  if (glow > 0) {
+    const g = cx.createRadialGradient(0, 0, 12, 0, 0, 95);
+    g.addColorStop(0, `rgba(${color},${(0.28 * glow).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${color},0)`);
+    cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, 95, 0, Math.PI * 2); cx.fill();
+  }
+  cx.strokeStyle = `rgba(${color},0.92)`;
+  cx.fillStyle = `rgba(${color},0.16)`;
+  cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.lineJoin = 'round';
+
+  // Forearm cuff entering from the side
+  cx.beginPath(); cx.moveTo(-105, 16); cx.lineTo(-42, 12); cx.moveTo(-105, -16); cx.lineTo(-42, -14); cx.stroke();
+
+  if (pose === 'rock' || pose === 'fist') {
+    // Closed fist: solid palm + four tucked knuckles + thumb across
+    cx.beginPath();
+    cx.roundRect(-42, -32, 74, 62, 22);
+    cx.fill(); cx.stroke();
+    cx.beginPath();
+    cx.moveTo(14, -22); cx.lineTo(14, 18);
+    cx.moveTo(-2, -24); cx.lineTo(-2, 20);
+    cx.moveTo(-18, -22); cx.lineTo(-18, 18);
+    cx.stroke();
+    // thumb tucked over
+    cx.beginPath(); cx.moveTo(-26, -24); cx.quadraticCurveTo(6, -34, 20, -10); cx.stroke();
+  } else if (pose === 'paper') {
+    // Open flat hand extended forward
+    cx.beginPath();
+    cx.moveTo(-42, -16); cx.lineTo(14, -22); cx.lineTo(68, -22); cx.quadraticCurveTo(78, -22, 78, -14); cx.lineTo(78, -8);
+    cx.lineTo(84, -8); cx.quadraticCurveTo(92, -8, 92, 0); cx.lineTo(92, 6);
+    cx.lineTo(84, 6); cx.lineTo(84, 14); cx.quadraticCurveTo(84, 22, 74, 22); cx.lineTo(64, 22);
+    cx.lineTo(54, 26); cx.lineTo(-20, 26); cx.quadraticCurveTo(-42, 24, -42, 12); cx.closePath();
+    cx.fill(); cx.stroke();
+    // finger lines + thumb
+    cx.beginPath();
+    cx.moveTo(22, -8); cx.lineTo(78, -8);
+    cx.moveTo(22, 6); cx.lineTo(84, 6);
+    cx.moveTo(-10, -16); cx.quadraticCurveTo(8, -36, 36, -30); cx.quadraticCurveTo(42, -26, 32, -20);
+    cx.stroke();
+  } else if (pose === 'scissors') {
+    // Two extended fingers in V + curled lower knuckles
+    cx.beginPath();
+    cx.roundRect(-42, -24, 58, 52, 18);
+    cx.fill(); cx.stroke();
+    // index finger (upper)
+    cx.beginPath();
+    cx.moveTo(8, -18); cx.lineTo(76, -36); cx.quadraticCurveTo(86, -38, 86, -28); cx.lineTo(16, -6); cx.closePath();
+    cx.fill(); cx.stroke();
+    // middle finger (lower)
+    cx.beginPath();
+    cx.moveTo(12, -4); cx.lineTo(82, 8); cx.quadraticCurveTo(90, 12, 84, 20); cx.lineTo(14, 12); cx.closePath();
+    cx.fill(); cx.stroke();
+    // thumb across curled fingers
+    cx.beginPath(); cx.moveTo(-18, 12); cx.quadraticCurveTo(4, 24, 18, 16); cx.stroke();
+  }
+  cx.restore();
+}
+
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return '228,168,255';
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - (frame.last ?? now)) / 1000); frame.last = now;
+
+  const W = innerWidth, H = innerHeight;
+  for (const her of herLayers()) {
+    if (!her.naturalWidth) continue;
+    const h = H * 0.92, w = h * her.naturalWidth / her.naturalHeight;
+    her.style.width = `${w}px`; her.style.height = `${h}px`;
+    her.style.left = `${W * 0.04 + W / 2 - w / 2}px`; her.style.top = `${H * 0.04 + H * 1.01 - h}px`;
+    const breathe = S.reduced ? 1 : 1 + 0.004 * Math.sin(now / 1200);
+    her.style.transform = `scale(${breathe.toFixed(4)})`;
+    her.style.filter = 'brightness(0.84)';
+  }
+
+  cx.clearRect(0, 0, W, H);
+  if (G && (G.phase === 'count' || G.phase === 'reveal' || G.phase === 'done')) {
+    G.pumpPhase = Math.max(0, G.pumpPhase - dt * 3.8);
+    G.revealAnim = Math.max(0, G.revealAnim - dt * 2.5);
+    G.cheatMorph = Math.max(0, G.cheatMorph - dt * 2.2);
+
+    const bounce = S.reduced ? 0 : Math.sin(G.pumpPhase * Math.PI) * 28;
+    const kick = S.reduced ? 0 : G.revealAnim * 18;
+    const baseY = H * 0.67;
+    const herCol = hexToRgb(getComputedStyle(document.documentElement).getPropertyValue('--her').trim());
+    const cmdCol = '110,176,255';
+
+    // Commander's hand (left)
+    const cmdPose = G.phase === 'count' ? 'fist' : (G.lockedPick ?? 'fist');
+    const cmdAlpha = G.phase === 'reveal' && !G.lockedPick ? 0.35 : 0.92;
+    drawHandPose(W * 0.34 + kick, baseY + bounce, cmdPose, { color: cmdCol, flip: 1, scale: 1.08, alpha: cmdAlpha, glow: G.myPick && G.phase === 'count' ? 0.65 : G.revealAnim });
+
+    // Her hand (right, mirrored)
+    const herPose = G.phase === 'count' ? 'fist' : (G.herShown ?? 'fist');
+    const cheatJitter = G.cheatMorph > 0 && !S.reduced ? Math.sin(now / 28) * 5 * G.cheatMorph : 0;
+    drawHandPose(W * 0.66 - kick + cheatJitter, baseY + bounce, herPose, { color: herCol, flip: -1, scale: 1.08, alpha: 0.94, glow: G.cheatMorph > 0 ? 1 : G.revealAnim });
+  }
+  stats();
+}
+
+function stats() {
+  if (!G) { $('#stats').textContent = '—'; return; }
+  const rows = [`${G.phase} · round ${G.round} · score ${G.cmdScore}–${G.herScore} (to ${S.firstTo}) · woman ${S.womanId}`];
+  if (S.showDbg) {
+    rows.push(`habits: open=${G.habits.open} · onWin=${G.habits.onWin} · onLoss=${G.habits.onLoss}`);
+    if (G.plan) rows.push(`plan: ${G.plan.hand} (${G.plan.source})${G.bluff ? ` · bluff=${G.bluff.claimed}(${G.bluff.lies ? 'LIE' : 'truth'})` : ''}${G.tell ? ` · tell=${G.tell.hand}(${G.tell.fake ? 'FAKE' : 'real'})` : ''}`);
+  }
+  $('#stats').textContent = rows.join('\n');
+}
+
+/* ======================================================================== input & panel */
+function setBackdrop(key) {
+  const url = ASSETS.bgs[key] ?? ASSETS.bgs.loc_mess_hall;
+  $('#backdrop').style.backgroundImage = `url("${url}")`;
+  if ($('#bg').value !== key && ASSETS.bgs[key]) $('#bg').value = key;
+}
+function nextWoman() {
+  const n = (Number(S.womanId.replace(/\D/g, '')) || 1) + 1;
+  S.womanId = `w${n}`;
+  begin();
+}
+
+for (const b of document.querySelectorAll('.handBtn')) b.onclick = () => pickHand(b.dataset.hand);
+$('#callBtn').onclick = callCheat;
+$('#nextBtn').onclick = () => { if (G && G.phase === 'reveal') startRound(); };
+
+addEventListener('keydown', (e) => {
+  if (/^(input|textarea|select)$/i.test(e.target.tagName)) return;
+  if (e.key === 'h' || e.key === 'H') { $('#panel').classList.toggle('hidden'); return; }
+  if (e.key === 'Escape') { if (G && G.phase !== 'done') finish('forfeit'); return; }
+  if ((e.key === 'b' || e.key === 'B') && (!G || G.phase === 'done')) { $('#start').style.display = 'none'; begin(); return; }
+  if ((e.key === 'n' || e.key === 'N') && (!G || G.phase === 'done')) { $('#start').style.display = 'none'; nextWoman(); return; }
+  if (!G) return;
+  if (G.phase === 'count') {
+    if (e.key === '1') pickHand('rock');
+    else if (e.key === '2') pickHand('paper');
+    else if (e.key === '3') pickHand('scissors');
+    return;
+  }
+  if (G.phase === 'reveal') {
+    if (e.key === 'c' || e.key === 'C') { callCheat(); return; }
+    if (e.key === ' ' && $('#nextBtn').style.display !== 'none') { e.preventDefault(); startRound(); }
+  }
+});
+
+function opts(host, items, get, set) {
+  host.replaceChildren();
+  for (const it of items) {
+    const b = document.createElement('button'); b.className = 'opt' + (get() === it ? ' on' : ''); b.textContent = it;
+    b.onclick = () => { set(it); opts(host, items, get, set); };
+    host.appendChild(b);
+  }
+}
+const styleNote = () => { $('#styleNote').textContent = STYLE_NOTE[S.style]; };
+opts($('#styles'), Object.keys(STYLES), () => S.style, (v) => { S.style = v; styleNote(); }); styleNote();
+
+for (const [k, st] of Object.entries(STAKES)) { const o = document.createElement('option'); o.value = k; o.textContent = st.label; $('#stakeSel').appendChild(o); }
+$('#stakeSel').value = S.stake;
+$('#stakeSel').onchange = () => { S.stake = $('#stakeSel').value; if (G) $('#stakeTag').textContent = `WAGER · ${STAKES[S.stake].label}`; };
+$('#firstSel').onchange = () => { S.firstTo = Number($('#firstSel').value); };
+$('#frameSel').onchange = () => { S.frame = $('#frameSel').value; };
+$('#intel').oninput = () => { S.intel = Number($('#intel').value); $('#intelV').textContent = $('#intel').value; };
+for (const [id, key] of [['mTempo', 'tempo'], ['mInt', 'intensity'], ['mOrd', 'order'], ['mVoice', 'voice']]) {
+  $(`#${id}`).oninput = () => { S.manner[key] = Number($(`#${id}`).value); $(`#${id}V`).textContent = $(`#${id}`).value; };
+}
+$('#ins').oninput = () => { S.ins = Number($('#ins').value); $('#insV').textContent = $('#ins').value; };
+$('#cun').oninput = () => { S.cun = Number($('#cun').value); $('#cunV').textContent = $('#cun').value; };
+$('#mem').oninput = () => { S.mem = Number($('#mem').value); $('#memV').textContent = $('#mem').value; };
+$('#accent').oninput = () => document.documentElement.style.setProperty('--her', $('#accent').value);
+for (const k of Object.keys(ASSETS.bgs)) { const o = document.createElement('option'); o.value = k; o.textContent = k; $('#bg').appendChild(o); }
+$('#bg').onchange = () => setBackdrop($('#bg').value);
+setBackdrop('loc_mess_hall');
+
+$('#sound').onchange = () => { S.sound = $('#sound').checked; if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
+$('#vol').oninput = () => { S.vol = Number($('#vol').value); if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
+$('#showDbg').onchange = () => { S.showDbg = $('#showDbg').checked; };
+$('#reduced').checked = S.reduced;
+$('#reduced').onchange = () => { S.reduced = $('#reduced').checked; document.body.classList.toggle('reduced', S.reduced); };
+document.body.classList.toggle('reduced', S.reduced);
+
+$('#file').onchange = () => { const f = $('#file').files[0]; if (f) { ASSETS.her = URL.createObjectURL(f); FACEST = { label: null, src: null }; setFace('neutral'); } };
+$('#faceFiles').onchange = () => {
+  for (const f of $('#faceFiles').files) {
+    const name = f.name.toLowerCase(), label = LABELS.find((l) => name.startsWith(l));
+    if (!label || label === 'desire') continue;
+    (faces[label] ??= []).push(URL.createObjectURL(f));
+  }
+  const n = Object.keys(faces).length;
+  $('#faceNote').textContent = n ? `loaded ${n} labels: ${Object.keys(faces).join(', ')}` : 'no matching expression labels found';
+  FACEST = { label: null, src: null }; setFace('neutral');
+};
+$('#beginBtn').onclick = () => { $('#start').style.display = 'none'; begin(); };
+$('#newWomanBtn').onclick = () => { $('#start').style.display = 'none'; nextWoman(); };
+$('#stopPill').onclick = () => finish('forfeit');
+$('#again').onclick = begin;
+$('#againNew').onclick = nextWoman;
+$('#go').onclick = () => { $('#start').style.display = 'none'; begin(); };
+
+setFace('neutral');
+requestAnimationFrame(frame);
+window.__S = S;
+window.__G = () => G;
+</script>
+</body>
+</html>
