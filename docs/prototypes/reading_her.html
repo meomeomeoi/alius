@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
   P16c reference prototype: READING HER (P16b §6.8; P15 §15.8 `her_silence` / mood reading).
-  Round 1 (rebuilt from scratch, 2026-11-29), in design with the author.
+  Rounds 1–2 (rebuilt from scratch, 2026-11-29), in design with the author. Round 2: collision-free placement of her tells/cues across
+  flanks so two lines never overlap, and fiction time in the digest (matching her_activity.html's `patClock`).
   Author's rulings:
     - Scheme A: live continuous silent scene + gaze/attention (mouse = where the commander looks: her face, her hands/work, or away/eyes down).
       Looking at her face catches micro-expressions and subtle facial cues; looking at her hands catches early object/gesture cues; looking away
@@ -198,7 +199,7 @@ body.marking #stage { cursor: crosshair; }
 </div>
 <div id="markPrompt"></div>
 <div id="start"><div class="box">
-  <h2>reading her · prototype · round 1</h2>
+  <h2>reading her · prototype · round 2</h2>
   She is busy in silence. No meter, no hints — only her rhythm, her hands, her face, and the small habits that belong to <b>her</b>.<br><br>
   <b>The mouse is your gaze:</b> rest it on her <b>hands</b> to catch early gestures, steal a glance at her <b>face</b> for micro-expressions, and know where your eyes belong when she looks up. Act with <kbd>1</kbd>–<kbd>4</kbd> (or click) when a real need opens — not too early, not too late — stay still when she is only thinking or baiting a reaction, or press <kbd>A</kbd> to ask.<br><br>
   <kbd>Esc</kbd> leave · <kbd>H</kbd> panel · <kbd>N</kbd> try another woman's habits.
@@ -1067,7 +1068,7 @@ function begin() {
   $('#summary').style.display = 'none';
   $('#hand').replaceChildren(); $('#senses').replaceChildren(); $('#feel').replaceChildren();
   G = newRun(); G.phase = 'loop';
-  setBackdrop(ACT().backdrop);
+  if (!$('#backdrop').style.backgroundImage) setBackdrop(ACT().backdrop);
   buildActionBar();
   $('#actions').style.display = 'flex'; $('#stopPill').style.display = 'block'; $('#gazeWord').style.display = 'block';
   setFace('neutral');
@@ -1077,29 +1078,77 @@ function begin() {
 
 /* ======================================================================== spatial sensory cues, voice & faces */
 let senseSide = 0;
-function anchorOf(zone) {
-  const Z = zonesNow(), W = innerWidth, H = innerHeight;
-  senseSide = 1 - senseSide;
-  const dir = senseSide ? 1 : -1;
+function flankX(zone, dir) {
+  const Z = zonesNow(), W = innerWidth;
   if (zone === 'face' && Z.face[0]) {
     const z = Z.face[0];
-    return { x: clamp(z.x + dir * Math.max(z.rx + 170, W * 0.22), 210, W - 210), y: clamp(z.y + rand(-24, 48), 115, H * 0.44) };
+    return clamp(z.x + dir * Math.max(z.rx + 185, W * 0.24), 210, W - 210);
   }
   if (zone === 'hands' && Z.hands[0]) {
     const z = Z.hands[0];
-    return { x: clamp(z.x + dir * Math.max(z.rx + 150, W * 0.23), 210, W - 210), y: clamp(z.y + rand(-48, 36), H * 0.46, H - 185) };
+    return clamp(z.x + dir * Math.max(z.rx + 165, W * 0.25), 210, W - 210);
   }
-  return { x: clamp(W * (senseSide ? 0.77 : 0.23) + rand(-35, 35), 210, W - 210), y: clamp(H * rand(0.24, 0.64), 125, H - 185) };
+  return clamp(W * (dir > 0 ? 0.77 : 0.23), 210, W - 210);
+}
+function idealY(zone, h) {
+  const Z = zonesNow(), H = innerHeight;
+  const lo = 118, hi = Math.max(lo, H - 178 - h);
+  if (zone === 'face' && Z.face[0]) return clamp(Z.face[0].y - h * 0.3, lo, Math.min(hi, H * 0.44));
+  if (zone === 'hands' && Z.hands[0]) return clamp(Z.hands[0].y - h * 0.4, Math.min(hi, H * 0.46), hi);
+  return clamp(H * 0.42 - h * 0.5, lo, hi);
+}
+function activeSenseBoxes(skipEl) {
+  const out = [];
+  for (const c of $('#senses').children) {
+    if (c === skipEl || c.classList.contains('gone')) continue;
+    const x = Number(c.dataset.x), y = Number(c.dataset.y), w = Number(c.dataset.w), h = Number(c.dataset.h);
+    if (w && h) out.push({ l: x - w / 2 - 14, r: x + w / 2 + 14, t: y - 18, b: y + h + 18 });
+  }
+  return out;
+}
+function placeSense(el, zone) {
+  const H = innerHeight, w = el.offsetWidth || 280, h = el.offsetHeight || 44;
+  const lo = 118, hi = Math.max(lo, H - 178 - h);
+  const baseY = idealY(zone, h);
+  senseSide = 1 - senseSide;
+  const dirs = senseSide ? [1, -1] : [-1, 1];
+  const tryFit = () => {
+    const boxes = activeSenseBoxes(el);
+    const hit = (x, y) => {
+      const l = x - w / 2 - 14, r = x + w / 2 + 14, t = y - 18, b = y + h + 18;
+      return boxes.some((o) => l < o.r && r > o.l && t < o.b && b > o.t);
+    };
+    // Search outward from idealY on the preferred flank, then the opposite flank
+    for (const dir of dirs) {
+      const x = flankX(zone, dir);
+      const offsets = [0];
+      for (let d = 26; d <= hi - lo + 26; d += 26) { offsets.push(d, -d); }
+      for (const dy of offsets) {
+        const y = clamp(baseY + dy, lo, hi);
+        if (!hit(x, y)) return { x, y };
+      }
+    }
+    return null;
+  };
+  let pos = tryFit();
+  // If both flanks are saturated, fade the oldest cue cleanly and re-fit
+  while (!pos) {
+    const oldest = [...$('#senses').children].find((c) => c !== el && !c.classList.contains('gone'));
+    if (!oldest) { pos = { x: flankX(zone, dirs[0]), y: baseY }; break; }
+    oldest.classList.add('gone'); setTimeout(() => oldest.remove(), 450);
+    pos = tryFit();
+  }
+  el.dataset.x = String(Math.round(pos.x)); el.dataset.y = String(Math.round(pos.y));
+  el.dataset.w = String(Math.round(w)); el.dataset.h = String(Math.round(h));
+  el.style.left = `${pos.x.toFixed(0)}px`; el.style.top = `${pos.y.toFixed(0)}px`;
 }
 function sense(text, { zone = 'room', cls = '', faint = false, dur = 4600 } = {}) {
   if (!text) return;
   const el = document.createElement('div');
   el.className = `sense ${zone} ${cls}${faint ? ' faint' : ''}`;
   el.textContent = text;
-  const pt = anchorOf(zone);
-  el.style.left = `${pt.x.toFixed(0)}px`; el.style.top = `${pt.y.toFixed(0)}px`;
   $('#senses').appendChild(el);
-  while ($('#senses').children.length > 5) $('#senses').firstChild.remove();
+  placeSense(el, zone);
   requestAnimationFrame(() => el.classList.add('on'));
   setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 900); }, dur);
 }
@@ -1628,13 +1677,18 @@ function finish(how) {
   setTimeout(summary, how === 'stop' ? 900 : 2800);
 }
 
+/* fiction time (P16b §4; her_activity.html's `patClock`): played seconds convert into in-world minutes by activity */
+const FICTION_PER_SEC = { reports: 0.45, unwind: 0.4, gear: 0.38, ready: 0.15 };
+const fictionMin = () => Math.max(1, Math.round(G.t * (FICTION_PER_SEC[S.activity] ?? 0.4)));
+const fictionClock = (min) => { const m = Math.floor(min), h = Math.floor(m / 60); return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`; };
+
 function digest() {
-  const t = G.tally, how = G.how, parts = [];
+  const t = G.tally, how = G.how, parts = [], fMin = fictionMin();
   const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], num = (n) => NUM[n] ?? String(n);
   const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${num(n)} times`);
 
   const actDesc = { reports: 'worked through reports at her desk', unwind: 'unwound in her quarters after a run', gear: 'maintained her gear at the bench', ready: 'got ready before leaving' }[S.activity];
-  parts.push(`She ${actDesc} in silence while the commander attended.`);
+  parts.push(`She ${actDesc} in silence for ${fictionClock(fMin)} of fiction time while the commander attended.`);
   if (how === 'stop') parts.push('The commander stepped away before she finished.');
 
   const reads = t.sharp + t.ok + t.late;
@@ -1727,7 +1781,7 @@ function summary() {
   $('#sumFacts').textContent = [
     `activity ${S.activity} · frame ${S.frame} · style ${S.style} (gaze rule: ${effectiveGazeRule()}, ask: ${ST().ask}) · woman ${S.womanId}`,
     `manner tempo ${S.manner.tempo} · intensity ${S.manner.intensity} · warmth ${S.manner.warmth} · order ${S.manner.order} · voice ${S.manner.voice} · ins ${S.ins} · comp ${S.comp} · mem ${S.mem}`,
-    `${G.t.toFixed(0)} s · sharp ${t.sharp} · ok ${t.ok} · late ${t.late} · quiet kept ${t.quietKept} · wrong ${t.wrong} · missed ${t.missed} · interrupted ${t.interrupted} (+${t.unprompted} unprompted) · feint kept ${t.feintKept} / baited ${t.baited}`,
+    `${G.t.toFixed(0)} s (${fictionClock(fictionMin())} fiction) · sharp ${t.sharp} · ok ${t.ok} · late ${t.late} · quiet kept ${t.quietKept} · wrong ${t.wrong} · missed ${t.missed} · interrupted ${t.interrupted} (+${t.unprompted} unprompted) · feint kept ${t.feintKept} / baited ${t.baited}`,
     `asks ${t.asks} (faults ${t.askFaults}) · glances ${t.glances} (good ${t.gazeGood}, faults ${t.gazeFaults})`,
   ].join('\n');
   $('#summary').style.display = 'block';
