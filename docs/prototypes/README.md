@@ -979,3 +979,14 @@ The author approved rounds 1–6 of `edge.html` on 2026-11-29. Run `npm run prot
 **Copy into the port.** Preserve the timing and tuning tables, `intentOf`, `planBuild`, `herStep`, `step`, `ask`, `startCount`, `herEnd` and `over` together. Preserve the attention zones, the look window and grace, marked face and hand geometry, the wear across days, the visible level, face changes, audio cues and the digest (`bodyAfter`, `digest`). Compare starts, answers and endings at the same style, wear and seed.
 
 **Prototype wiring.** The tuning panel, local art picker and simulated day changes are for preview. The port reads the scene state and art through the extension and exposes the prototype's fit and marker in SYS › STAGE (P16c ruling 1).
+
+
+## `blackjack.html` — a quiet table (draft, round 1)
+
+Requested on 2026-11-30. This prototype is awaiting the author's review. Build with `npm run proto -- blackjack`.
+
+The stage, handwriting, expression crossfade, accents and non-vocal CC0 audio come from `rps.html`. The table uses physical card faces and a persistent single deck. Rules are displayed before play: stand on soft 17, 3:2 naturals, double on two cards, one split of equal values, one draw to split aces, late surrender, no insurance. The player starts with twenty scoring chips, chooses the stake and plays up to eight deals by default. The shoe is replenished only between hands.
+
+All twelve styles have their own speech and conduct: optional advice, a shown hole card, misleading advice, attention before help, courtesy before help, recall of a previous choice or win, exact visible-information bust odds, or a twelve-second decision count. The published dealer draw rule stays the same. Covered cards stay absent from the DOM and visible totals until revealed. Personal tells can be masked or false by style and intellect. The model digest describes the outcome and notable conduct.
+
+**Prototype wiring and open decisions.** The chip bank, generated deck, style lines and help are local to the page. There are no campaign writes or model calls. The next review can decide the wager type and how much of her table-talk is generated. No new engine mechanic, journal entry or memory fact is introduced here. Production integration needs its own plan and memory verdict.

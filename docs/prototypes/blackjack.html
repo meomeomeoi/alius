@@ -1,0 +1,941 @@
+<!doctype html>
+<!-- Blackjack prototype, round 1, 2026-11-30. Draft for the author's review.
+     Shell, handwriting, faces and non-vocal audio copied from rps.html.
+     Build with npm run proto -- blackjack. No extension state is mutated. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alius · blackjack · prototype</title><style>
+@font-face { font-family: "Caveat"; src: url("%%ASSET:fonts/hand-caveat-400.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 300; src: url("%%ASSET:fonts/inter-300.woff2%%") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url("%%ASSET:fonts/inter-400.woff2%%") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("%%ASSET:fonts/ibm-plex-mono-400.woff2%%") format("woff2"); }
+:root { --her: #e4a8ff; --cmd: #6eb0ff; --gold: #f0c982; --glass: rgba(12, 11, 18, 0.66); --line: rgba(255, 255, 255, 0.13); --ink: #ece8f2; --dim: rgba(236, 232, 242, 0.56); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink); font-family: Inter, system-ui, sans-serif; font-weight: 300; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+#world { position: absolute; inset: -4%; will-change: transform; }
+#backdrop { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(4px) brightness(.48) saturate(.88); }
+.her { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; will-change: transform, filter, opacity; user-select: none; -webkit-user-drag: none; transition-property: opacity; transition-timing-function: ease; }
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+#vig { position: absolute; inset: 0; pointer-events: none; z-index: 3; background: radial-gradient(ellipse at 50% 50%, transparent 44%, rgba(0,0,0,.8) 100%); }
+#flash { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .35s ease; }
+
+/* top wager & score bar */
+#topBar { position: absolute; left: 50%; top: 2.8vh; transform: translateX(-50%); display: none; align-items: center; gap: 22px; z-index: 7;
+  padding: 9px 22px; border-radius: 22px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+#stakeTag { font: 11px "IBM Plex Mono", monospace; letter-spacing: .12em; color: var(--gold); text-transform: uppercase; }
+.scoreGrp { display: flex; align-items: center; gap: 8px; font: 11px "IBM Plex Mono", monospace; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+.pips { display: flex; gap: 6px; }
+.pips i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.04); transition: background .25s, box-shadow .25s, border-color .25s; }
+.pips.p-cmd i.on { background: var(--cmd); border-color: var(--cmd); box-shadow: 0 0 10px color-mix(in srgb, var(--cmd) 70%, transparent); }
+.pips.p-her i.on { background: var(--her); border-color: var(--her); box-shadow: 0 0 10px color-mix(in srgb, var(--her) 70%, transparent); }
+
+/* left match history strip (lets the player study her pattern across rounds) */
+#history { position: absolute; left: 2.2vw; top: 12vh; width: 220px; padding: 12px 14px; border-radius: 14px; z-index: 7;
+  background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  font: 12px "IBM Plex Mono", monospace; display: none; }
+#history h5 { margin: 0 0 8px; font-size: 10px; letter-spacing: .15em; color: var(--dim); font-weight: 400; text-transform: uppercase; }
+#histRows { display: flex; flex-direction: column; gap: 5px; max-height: 44vh; overflow: auto; }
+.hrow { display: grid; grid-template-columns: 22px 1fr 1fr 44px; align-items: center; gap: 4px; font-size: 11.5px; color: var(--dim); }
+.hrow .rc { color: #b7d7ff; }
+.hrow .rh { color: var(--her); }
+.hrow .ro { text-align: right; font-size: 10.5px; letter-spacing: .06em; }
+.hrow.w .ro { color: #8ee5a8; }
+.hrow.l .ro { color: #ff9c9c; }
+.hrow.t .ro { color: var(--dim); }
+.hrow.cheat .ro { color: var(--gold); }
+
+/* big count word & round outcome banner */
+#countWord { position: absolute; left: 50%; top: 34vh; transform: translate(-50%, -50%) scale(.92); font: 64px Caveat, cursive; color: var(--her);
+  text-shadow: 0 0 3px #000, 0 0 24px rgba(0,0,0,.92); pointer-events: none; z-index: 6; opacity: 0; transition: opacity .16s ease, transform .22s ease; }
+#countWord.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#verdictLine { position: absolute; left: 50%; top: 44vh; transform: translateX(-50%); font: 14px "IBM Plex Mono", monospace; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--ink); text-shadow: 0 1px 4px #000, 0 0 16px #000; pointer-events: none; z-index: 6; opacity: 0; transition: opacity .25s ease; }
+#verdictLine.on { opacity: 1; }
+
+/* her hand (table talk / bluff / reactions) */
+#hand { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.her-line { position: absolute; font-family: Caveat, cursive; color: var(--her); white-space: nowrap; line-height: 1.05; font-size: 40px;
+  text-shadow: 0 0 2px #000, 0 0 16px rgba(0,0,0,.92), 0 0 28px rgba(0,0,0,.65);
+  animation: write var(--write, 520ms) steps(var(--steps, 12), end) both; transition: opacity .6s; }
+.her-line.soft { font-size: 34px; opacity: .9; }
+.her-line.sharp { font-size: 46px; }
+.her-line.gone { opacity: 0; }
+@keyframes write { from { clip-path: inset(-30% 100% -30% -8%); } to { clip-path: inset(-30% -8% -30% -8%); } }
+
+/* subtle sensory tells on the right flank (never covering her face) */
+#senses { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.sense { position: absolute; max-width: 320px; font: 300 italic 16px/1.42 Inter, sans-serif; color: #f8e8cc;
+  text-shadow: 0 1px 4px #000, 0 0 12px rgba(0,0,0,.95), 0 0 24px rgba(0,0,0,.85); opacity: 0; transform: translate(-50%, 6px);
+  transition: opacity .5s ease, transform 3.8s ease-out; }
+.sense.on { opacity: 1; transform: translate(-50%, -6px); }
+.sense.gone { opacity: 0; }
+.sense.bluff { color: color-mix(in srgb, var(--her) 35%, #f6f0ff); }
+
+#reply { position: absolute; left: 50%; top: 10.5vh; transform: translateX(-50%); width: min(860px, 56vw); font-size: 16.5px; line-height: 1.45; text-align: center;
+  text-shadow: 0 1px 3px #000, 0 0 16px rgba(0,0,0,.8); pointer-events: none; z-index: 6; }
+#reply .act { font-style: italic; color: var(--dim); }
+#feel { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); width: min(760px, 56vw); text-align: center; pointer-events: none; z-index: 6; }
+#feel div { font: italic 300 16.5px/1.45 Inter, sans-serif; color: #cfe0ff; text-shadow: 0 1px 3px #000, 0 0 16px rgba(0,0,0,.85); animation: feelFade 4.0s ease-out both; }
+#feel div.sharp { color: #ffe2b5; }
+@keyframes feelFade { 0% { opacity: 0; transform: translateY(5px); } 12% { opacity: .95; transform: none; } 74% { opacity: .84; } 100% { opacity: 0; } }
+
+/* bottom hand-choice pills + call-out button */
+#controls { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); display: none; align-items: center; gap: 12px; z-index: 8; }
+.handBtn { display: flex; align-items: center; gap: 10px; padding: 12px 22px 12px 16px; border-radius: 22px; border: 1px solid rgba(255,255,255,.18);
+  background: rgba(12, 12, 20, .7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: var(--ink); font: 400 15px Inter, sans-serif; cursor: pointer; user-select: none;
+  transition: transform .13s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease, opacity .2s ease; }
+.handBtn:hover:not(:disabled) { transform: translateY(-2px); border-color: color-mix(in srgb, var(--cmd) 70%, transparent); background: rgba(20, 26, 44, .82); }
+.handBtn.picked { border-color: var(--cmd); background: color-mix(in srgb, var(--cmd) 22%, rgba(14, 16, 28, .86)); box-shadow: 0 0 18px color-mix(in srgb, var(--cmd) 35%, transparent); color: #fff; }
+.handBtn:disabled { opacity: .35; cursor: default; }
+.handBtn .k { padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,.18); font: 11px "IBM Plex Mono", monospace; color: var(--dim); }
+#callBtn { padding: 11px 18px; border-radius: 22px; border: 1px solid rgba(240, 201, 130, .45); background: rgba(48, 34, 14, .65); color: #ffe5b0;
+  font: 12px "IBM Plex Mono", monospace; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; display: none;
+  transition: transform .13s ease, background .18s ease, box-shadow .2s ease; }
+#callBtn:hover { transform: translateY(-2px); background: rgba(74, 52, 18, .8); box-shadow: 0 0 16px rgba(240, 201, 130, .35); }
+#callBtn.hot { animation: callPulse .55s ease-in-out infinite alternate; }
+@keyframes callPulse { from { box-shadow: 0 0 8px rgba(240,201,130,.25); } to { box-shadow: 0 0 22px rgba(240,201,130,.65); } }
+#nextBtn { padding: 11px 22px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--her) 45%, transparent); background: rgba(24, 18, 34, .75);
+  color: var(--ink); font: 13px "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; display: none; }
+#nextBtn:hover { background: rgba(42, 28, 58, .85); }
+#stopPill { position: absolute; right: 30px; bottom: 34px; padding: 8px 14px; border-radius: 18px; font: 11px "IBM Plex Mono", monospace; letter-spacing: .12em;
+  background: rgba(60, 10, 14, .52); border: 1px solid rgba(255, 120, 120, .32); color: #ffd6d6; display: none; cursor: pointer; z-index: 8; }
+
+body.reduced .her-line { animation: none; }
+body.reduced .sense { transition: opacity .2s linear; }
+
+/* ---------- prototype only ---------- */
+.card { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(650px, 88vw); padding: 22px 26px; border-radius: 18px; z-index: 30;
+  background: rgba(12, 11, 18, .94); border: 1px solid var(--line); backdrop-filter: blur(14px); display: none; max-height: 82vh; overflow: auto; }
+.card h3 { margin: 0 0 10px; font: 13px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .1em; color: var(--dim); }
+.card h4 { margin: 14px 0 6px; font: 12px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .1em; color: #8d88a6; font-weight: 400; }
+.card .facts { font: 12.5px "IBM Plex Mono", monospace; color: #cfcbe0; line-height: 1.65; white-space: pre-wrap; }
+.card .words { font-size: 15px; line-height: 1.55; }
+.btn { display: inline-block; margin-top: 12px; margin-right: 8px; padding: 9px 18px; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--ink); font: 14px Inter, sans-serif; cursor: pointer; }
+.btn:hover { background: rgba(255,255,255,.14); }
+#panel { position: fixed; top: 14px; right: 14px; width: 326px; max-height: calc(100vh - 28px); overflow: auto; padding: 14px 16px; border-radius: 14px; z-index: 50;
+  background: rgba(10, 10, 14, .88); border: 1px solid var(--line); font: 12px "IBM Plex Mono", monospace; color: #cfcbe0; }
+#panel.hidden { display: none; }
+#panel h4 { margin: 12px 0 6px; font-weight: 400; color: #8d88a6; font-variant: small-caps; letter-spacing: .08em; }
+#panel h4:first-child { margin-top: 0; }
+#panel .row { display: flex; flex-wrap: wrap; gap: 4px; }
+#panel button.opt { padding: 4px 8px; border-radius: 10px; border: 1px solid #3a3650; background: #17151f; color: #cfcbe0; font: 12px "IBM Plex Mono", monospace; cursor: pointer; }
+#panel button.opt.on { background: #3b3360; border-color: #8a7fd0; color: #fff; }
+#panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#panel input[type=range] { flex: 1; }
+#panel select { background: #17151f; color: #cfcbe0; border: 1px solid #3a3650; font: 12px "IBM Plex Mono", monospace; max-width: 195px; }
+#panel .note { color: #77738c; line-height: 1.45; margin-top: 6px; }
+#stats { white-space: pre-wrap; color: #a9a4c4; line-height: 1.5; margin-top: 6px; }
+#start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 60; background: rgba(0,0,0,.44); }
+#start .box { width: min(640px, 90vw); padding: 26px 30px; border-radius: 18px; background: rgba(12, 11, 18, .92); border: 1px solid var(--line); line-height: 1.62; font-size: 15px; }
+#start .box h2 { margin: 0 0 10px; font: 15px "IBM Plex Mono", monospace; font-variant: small-caps; letter-spacing: .12em; color: #a9a3c7; }
+#start kbd { font: 12px "IBM Plex Mono", monospace; padding: 1px 6px; border: 1px solid #555; border-radius: 4px; }
+
+[hidden] { display:none !important; }
+#table { position:absolute; left:50%; top:51%; transform:translate(-50%,-20%); width:min(720px,90vw); z-index:7;
+ background:radial-gradient(ellipse,#243d38ed,#172723ef 75%); border:1px solid #bca77855; border-radius:44% 44% 24px 24px;
+ box-shadow:0 22px 80px #000b,inset 0 0 35px #0006; padding:24px 28px 18px; }
+#topBar { display:flex; white-space:nowrap; }
+#reply { top:12vh; width:min(700px,70vw); }
+#hand { z-index:8; }
+#hand .her-line { left:50% !important; top:24vh !important; transform:translateX(-50%) !important; text-align:center; white-space:normal; width:min(650px,85vw); font-size:34px; }
+#senses { z-index:8; }
+#senses .sense { left:50% !important; top:34vh !important; width:min(650px,84vw); max-width:650px; text-align:center; }
+#controls { display:flex; bottom:18px; gap:7px; flex-wrap:wrap; justify-content:center; width:96vw; }
+.handBtn { padding:9px 15px; font-size:13px; }
+.handBtn:focus-visible,.btn:focus-visible,.opt:focus-visible { outline:2px solid var(--cmd); outline-offset:3px; }
+.table-label { display:flex; justify-content:space-between; align-items:center; font:10px "IBM Plex Mono",monospace; letter-spacing:.12em; color:#c5cabc; margin-bottom:9px; }
+#dealerTotal { color:var(--her); }
+#players { display:flex; gap:15px; margin-top:12px; }
+.player-hand { flex:1; min-width:0; padding:10px 8px 2px; border-top:1px solid #ffffff20; opacity:.7; }
+.player-hand.active { opacity:1; border-color:var(--cmd); }
+.player-hand.settled { opacity:1; }
+.cards { display:flex; gap:0; min-height:98px; align-items:center; justify-content:center; }
+.playing-card { width:64px; height:90px; flex:0 0 64px; position:relative; border-radius:6px; background:linear-gradient(135deg,#f9f3e3,#dcd6c5);
+ color:#22202c; box-shadow:0 3px 8px #0006; border:1px solid #bbb5a8; margin-left:-18px;
+ animation:deal .28s ease-out both; }
+.playing-card:first-child { margin-left:0; }
+.playing-card.red { color:#9e344a; }
+.playing-card .corner { position:absolute; top:5px; left:6px; display:grid; text-align:center; font:18px/1 Georgia,serif; }
+.playing-card .corner.bottom { inset:auto 6px 5px auto; transform:rotate(180deg); }
+.playing-card .suit { position:absolute; inset:0; display:grid; place-items:center; font:35px Georgia,serif; }
+.playing-card.back { background:repeating-linear-gradient(45deg,#372947 0 3px,#453454 3px 4px); border:3px double #baa3d2; color:#cfb6df; }
+.playing-card.back::after { content:"✦"; position:absolute; inset:8px; border:1px solid #c8afd350; display:grid; place-items:center; font-size:28px; }
+@keyframes deal { from { opacity:0; transform:translate(70px,-30px) rotate(12deg); } to { opacity:1; transform:none; } }
+body.reduced .playing-card { animation:none; }
+#bank { color:var(--cmd); }
+#betting { display:flex; gap:6px; align-items:center; justify-content:center; flex-wrap:wrap; padding:14px 0 3px; }
+#betting span { font:11px "IBM Plex Mono",monospace; color:var(--dim); }
+#betting .btn { margin:0; padding:7px 14px; }
+#betting .picked { border-color:var(--gold); color:var(--gold); background:#755b2938; }
+#status { text-align:center; min-height:19px; font:12px "IBM Plex Mono",monospace; color:var(--gold); padding-top:9px; }
+#clock { height:2px; margin-top:9px; background:#ffffff12; }
+#clock i { display:block; height:100%; background:var(--cmd); transform-origin:left; }
+#history { width:190px; top:15vh; }
+.history-row { margin:6px 0; display:flex; justify-content:space-between; gap:8px; }
+#settingsToggle { position:fixed; right:14px; top:14px; z-index:71; margin:0; }
+#panel { max-height:calc(100vh - 70px); top:58px; z-index:70; }
+#summary { top:50%; }
+#summary .words { line-height:1.65; }
+#rules { color:var(--dim); font-size:13px; }
+#faceFade,#scale,#shiftX,#shiftY { width:120px; }
+@media (max-width:1050px) { #history { top:10vh; width:155px; font-size:10px; } }
+@media (max-width:760px) {
+ #history { display:none !important; } #stakeTag { display:none; }
+ #topBar { left:14px; transform:none; } #table { top:47%; padding:18px 12px 14px; }
+ #reply { top:12vh; font-size:14px; } #hand .her-line { top:23vh !important; font-size:29px; }
+ #senses .sense { top:34vh !important; font-size:14px; } #topBar { gap:13px; padding:9px 16px; font-size:10px; }
+ #controls { bottom:12px; gap:5px; } .handBtn { padding:9px 10px; font-size:12px; }
+ .playing-card { width:52px; height:76px; flex-basis:52px; margin-left:-23px; }
+ .playing-card .corner { font-size:15px; } .playing-card .suit { font-size:28px; }
+ .cards { min-height:80px; } #panel { width:min(326px,calc(100vw - 28px)); }
+ #start .box { max-height:90vh; overflow:auto; font-size:14px; }
+}
+@media (max-height:650px) and (min-width:761px) {
+ #table { top:36%; width:620px; padding:15px 20px; } .cards { min-height:76px; }
+ .playing-card { height:72px; width:52px; flex-basis:52px; } #hand .her-line { top:19vh !important; font-size:27px; }
+ #senses .sense { top:27vh !important; font-size:13px; } #reply { top:9vh; font-size:13px; }
+}
+</style></head><body>
+<div id="stage">
+ <div id="world"><div id="backdrop"></div><img id="her" class="her" alt="" draggable="false"><img id="her2" class="her" alt="" draggable="false" style="opacity:0"></div>
+ <div id="vig"></div><div id="flash"></div>
+ <div id="topBar"><span class="scoreGrp" id="roundLabel">BLACKJACK</span><span id="stakeTag">A QUIET TABLE</span><span id="bank">20 chips</span></div>
+ <div id="history"><h5>the session</h5><div id="histRows"></div></div>
+ <div id="reply" aria-live="polite"></div><div id="hand"></div><div id="senses" aria-live="polite"></div>
+ <section id="table" aria-label="Card table">
+  <div class="table-label"><span>HER HAND · DEALER</span><span id="dealerTotal"></span></div>
+  <div id="dealerCards" class="cards"></div><div id="players"></div>
+  <div id="betting"><span>STAKE</span><button class="btn" data-bet="1">1</button><button class="btn picked" data-bet="2">2</button><button class="btn" data-bet="3">3</button><button class="btn" data-bet="5">5</button><button class="btn" id="deal">Deal</button></div>
+  <div id="status" role="status"></div><div id="clock" hidden><i></i></div>
+ </section>
+ <div id="controls">
+  <button class="handBtn" id="hit"><span class="k">1</span>Hit</button>
+  <button class="handBtn" id="stand"><span class="k">2</span>Stand</button>
+  <button class="handBtn" id="double"><span class="k">3</span>Double</button>
+  <button class="handBtn" id="split"><span class="k">4</span>Split</button>
+  <button class="handBtn" id="surrender">Surrender</button>
+  <button class="handBtn" id="ask">Ask her</button>
+  <button class="handBtn" id="read">Watch her</button>
+  <button class="handBtn" id="next">Next hand · Space</button>
+  <button class="handBtn" id="leave">Leave table</button>
+ </div>
+ <div class="card" id="summary" role="dialog" aria-label="Session summary">
+  <h3>the digest · for her next reply</h3><div class="words" id="sumWords"></div>
+  <h4>the hands</h4><div class="facts" id="sumFacts"></div>
+  <button class="btn" id="again">Play again</button>
+ </div>
+</div>
+<button id="settingsToggle" class="btn" aria-controls="panel">Settings · H</button>
+<div id="panel" class="hidden">
+ <h4>blackjack · round 1</h4>
+ <div class="note">Game settings apply to the next session. The clock pauses while this panel is open.</div>
+ <h4>her</h4><div class="row" id="styles"></div><div class="note" id="styleNote"></div>
+ <label>session <select id="rounds"><option>4</option><option selected>8</option><option>12</option></select> hands</label>
+ <label>intellect <input type="range" id="intel" min="1" max="10" value="6"><span id="intelV">6</span></label>
+ <label>tempo <input type="range" id="tempo" min="-2" max="2" value="0"><span id="tempoV">0</span></label>
+ <label>voice <input type="range" id="voice" min="-2" max="2" value="0"><span id="voiceV">0</span></label>
+ <label>seed <input id="seed" value="night-21" style="width:145px"></label>
+ <h4>her look</h4><label>sprite <input type="file" id="file" accept="image/*" style="width:165px"></label>
+ <label>faces <input type="file" id="faceFiles" accept="image/*" multiple style="width:165px"></label>
+ <div class="note" id="faceNote">Expressions match filename prefixes, as in RPS.</div>
+ <label>height <input type="range" id="scale" min="0.4" max="1.8" step="0.01" value="0.92"></label>
+ <label>horizontal <input type="range" id="shiftX" min="0" max="1" step="0.01" value="0.5"></label>
+ <label>vertical <input type="range" id="shiftY" min="0" max="1.8" step="0.01" value="1.01"></label>
+ <label>crossfade <input type="range" id="faceFade" min="0" max="1000" step="20" value="260"></label>
+ <label>accent <input type="color" id="accent" value="#e4a8ff"></label>
+ <label>backdrop <select id="bg"></select></label>
+ <h4>sound & motion</h4>
+ <label><input type="checkbox" id="sound" checked> sound <input type="range" id="vol" min="0" max="1" step="0.05" value="0.7"></label>
+ <label><input type="checkbox" id="reduced"> reduced motion</label>
+ <p class="note">H settings · 1 hit · 2 stand · 3 double · 4 split · Space deal / next. Match the same seed to replay the shoe. Style changes her conduct, tells and help. She always stands on all seventeens.</p>
+</div>
+<div id="start"><div class="box">
+ <h2>blackjack · a quiet table · round 1</h2>
+ She has found a deck and cleared a corner of the table. Twenty chips will do for keeping score.
+ <p>You play against her hand. Get closer to twenty-one without going over. Her second card stays face down until you stand.</p>
+ <p id="rules">One deck. She stands on every 17, including soft 17. Aces count as 1 or 11. Blackjack pays 3:2. Other wins pay 1:1, ties return the stake.
+ Double on any first two cards. Split equal values once, with one card each for split aces. Split 21 pays 1:1. Surrender an unsplit opening hand for half the stake, after her blackjack check. No insurance.</p>
+ <label>Her style <select id="startStyle"></select></label><p id="startNote" class="note"></p>
+ <p>The chips keep score in this prototype. Finish ahead, or leave between hands.</p>
+ <button class="btn" id="go">Sit down</button>
+</div></div>
+<script>
+'use strict';
+const ASSETS = {
+  her: '%%SPRITE%%',
+  bgs: {
+    loc_mess_hall: '%%ASSET:content/core/art/backdrops/loc_mess_hall.webp%%',
+    quarters_2: '%%ASSET:content/core/art/backdrops/quarters_2.webp%%',
+    loc_quarters_commander: '%%ASSET:content/core/art/backdrops/loc_quarters_commander.webp%%',
+    quarters_1: '%%ASSET:content/core/art/backdrops/quarters_1.webp%%',
+    loc_training_yard_day: '%%ASSET:content/core/art/backdrops/loc_training_yard_day.webp%%',
+  },
+};
+const SAMPLE_URLS = {
+  soft1: '%%ASSET:docs/prototypes/assets/ha/soft1.ogg%%',
+  soft2: '%%ASSET:docs/prototypes/assets/ha/soft2.ogg%%',
+  wood1: '%%ASSET:docs/prototypes/assets/ha/wood1.ogg%%',
+  wood2: '%%ASSET:docs/prototypes/assets/ha/wood2.ogg%%',
+  cloth1: '%%ASSET:docs/prototypes/assets/ha/cloth1.ogg%%',
+  cloth2: '%%ASSET:docs/prototypes/assets/ha/cloth2.ogg%%',
+  cloth3: '%%ASSET:docs/prototypes/assets/ha/cloth3.ogg%%',
+  cloth4: '%%ASSET:docs/prototypes/assets/ha/cloth4.ogg%%',
+  card1: '%%ASSET:docs/prototypes/assets/ha/card_place1.ogg%%',
+  card2: '%%ASSET:docs/prototypes/assets/ha/card_place2.ogg%%',
+  chips1: '%%ASSET:docs/prototypes/assets/ha/chips1.ogg%%',
+  chips2: '%%ASSET:docs/prototypes/assets/ha/chips2.ogg%%',
+  bell: '%%ASSET:docs/prototypes/assets/ha/bell.ogg%%',
+  click: '%%ASSET:docs/prototypes/assets/ha/click.ogg%%',
+};
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+function fnv1a(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+const fmix = (h) => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
+const hash01 = (k) => fmix(fnv1a(k)) / 4294967296;
+const hpick = (list, k) => list[Math.floor(hash01(k) * list.length)];
+const pick = (a) => a[Math.floor(Math.random() * a.length)]; // sound variety and line tilt only
+const rand = (a, b) => a + Math.random() * (b - a);
+
+
+const A = { ctx: null, buf: {} };
+function audioInit() {
+  if (A.ctx) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)(); A.ctx = ctx;
+  A.master = ctx.createGain(); A.master.gain.value = S.sound ? S.vol : 0; A.master.connect(ctx.destination);
+  const mk = (sec, fill) => { const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate); fill(b.getChannelData(0)); return b; };
+  A.white = mk(2, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
+  A.brown = mk(4, (d) => { let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } });
+  const room = ctx.createBufferSource(); room.buffer = A.brown; room.loop = true;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500;
+  const g = ctx.createGain(); g.gain.value = 0.035; room.connect(lp); lp.connect(g); g.connect(A.master); room.start();
+}
+async function loadSamples() {
+  await Promise.all(Object.entries(SAMPLE_URLS).map(async ([k, u]) => {
+    try { const r = await fetch(u); A.buf[k] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch {}
+  }));
+}
+function play(id, { g = 0.45, pan = 0, rate = 1, lp = 0 } = {}) {
+  if (!A.ctx || !A.buf[id]) return;
+  const ctx = A.ctx, t = ctx.currentTime;
+  const src = ctx.createBufferSource(); src.buffer = A.buf[id]; src.playbackRate.value = rate;
+  const gn = ctx.createGain(); gn.gain.value = g; src.connect(gn); let n = gn;
+  if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; n.connect(f); n = f; }
+  if (pan) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); n.connect(p); n = p; }
+  n.connect(A.master); src.start(t);
+}
+function noise({ at = 0, dur = 0.04, f = 2600, q = 3, gain = 0.04 }) {
+  if (!A.ctx) return; const ctx = A.ctx, t = ctx.currentTime + at;
+  const src = ctx.createBufferSource(); src.buffer = A.white; src.loop = true;
+  const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(fl); fl.connect(g); g.connect(A.master); src.start(t, Math.random()); src.stop(t + dur + 0.04);
+}
+const SFX = {
+  pen: () => { for (let i = 0; i < 3; i++) noise({ at: i * 0.045 + Math.random() * 0.02, dur: 0.035, f: 2500 + Math.random() * 1700, q: 3, gain: 0.036 }); },
+  pump: () => play(pick(['soft1', 'soft2']), { g: 0.42, rate: rand(0.95, 1.06) }),
+  drop: () => { play(pick(['wood1', 'wood2']), { g: 0.52, rate: rand(0.95, 1.05) }); play(pick(['cloth1', 'cloth2']), { g: 0.22, lp: 4200 }); },
+  pick: () => play(pick(['card1', 'card2']), { g: 0.34, rate: rand(0.95, 1.08) }),
+  point: (good) => play(good ? 'chips1' : 'chips2', { g: 0.42, rate: good ? 1.08 : 0.88 }),
+  cheat: () => play(pick(['cloth3', 'cloth4']), { g: 0.42, pan: 0.35, rate: 1.18 }),
+  end: () => play('bell', { g: 0.3, rate: 0.92 }),
+  beat: (g = 0.09) => {
+    if (!A.ctx) return; const ctx = A.ctx, t = ctx.currentTime;
+    for (const [at, k] of [[0, 1], [0.22, 0.65]]) {
+      const o = ctx.createOscillator(), v = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(58, t + at); o.frequency.exponentialRampToValueAtTime(38, t + at + 0.12);
+      v.gain.setValueAtTime(0.0001, t + at); v.gain.exponentialRampToValueAtTime(g * k, t + at + 0.015); v.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.16);
+      o.connect(v); v.connect(A.master); o.start(t + at); o.stop(t + at + 0.2);
+    }
+  },
+};
+
+
+let senseYIdx = 0;
+function sense(text, { cls = '' } = {}) {
+  if (!text) return;
+  $('#senses').replaceChildren();
+  const el = document.createElement('div');
+  el.className = `sense ${cls}`; el.textContent = text;
+  const W = innerWidth, H = innerHeight;
+  const slots = [H * 0.35, H * 0.45, H * 0.55];
+  const y = slots[senseYIdx % slots.length]; senseYIdx++;
+  el.style.left = `${clamp(W * 0.78, 220, W - 200)}px`;
+  el.style.top = `${y.toFixed(0)}px`;
+  $('#senses').appendChild(el);
+  while ($('#senses').children.length > 3) $('#senses').firstChild.remove();
+  requestAnimationFrame(() => el.classList.add('on'));
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, 3400);
+}
+function say(text, cls = '') {
+  if (!text) return;
+  $('#hand').replaceChildren();
+  const el = document.createElement('div'); el.className = `her-line ${cls}`; el.textContent = text;
+  el.style.setProperty('--write', `${Math.max(150, text.length * 30)}ms`);
+  el.style.setProperty('--steps', String(Math.max(4, text.length * 2)));
+  el.style.left = `${clamp(innerWidth * 0.58, 180, innerWidth - 420)}px`;
+  const showing = [...$('#hand').children].filter((c) => !c.classList.contains('gone')).length;
+  el.style.top = `${innerHeight * rand(0.15, 0.2) + showing * 52}px`;
+  el.style.transform = `rotate(${rand(-2.8, 2.5).toFixed(1)}deg)`;
+  $('#hand').appendChild(el); SFX.pen();
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }, 2500);
+}
+function feel(text, sharp = false) {
+  if (!text) return;
+  const d = document.createElement('div'); d.textContent = text; if (sharp) d.className = 'sharp';
+  $('#feel').replaceChildren(d);
+}
+function narrate(text) { $('#reply').textContent = text; }
+function flash(color, alpha) {
+  const f = $('#flash');
+  f.style.background = `radial-gradient(ellipse at 50% 60%, ${color}, transparent 70%)`;
+  f.style.opacity = S.reduced ? String(alpha * 0.5) : String(alpha);
+  setTimeout(() => { f.style.opacity = '0'; }, 280);
+}
+
+const LABELS = ['admiration', 'amusement', 'anger', 'annoyance', 'approval', 'caring', 'confusion', 'curiosity', 'disappointment', 'disapproval', 'disgust', 'embarrassment', 'excitement', 'fear', 'gratitude', 'grief', 'joy', 'love', 'nervousness', 'neutral', 'optimism', 'pride', 'realization', 'relief', 'remorse', 'sadness', 'surprise'].sort((a, b) => b.length - a.length);
+const faces = {}; let FACEST = { label: null, src: null };
+let HER_FRONT = 0; const herLayers = () => [$('#her'), $('#her2')];
+function setFace(label) {
+  if (label === FACEST.label && FACEST.src) return;
+  FACEST.label = label;
+  const pool = faces[label] ?? faces.neutral, src = pool ? pick(pool) : ASSETS.her;
+  FACEST.src = src; showFace(src);
+}
+function showFace(src) {
+  const [a, b] = herLayers(), front = HER_FRONT ? b : a, back = HER_FRONT ? a : b;
+  if (front.dataset.src === src) return;
+  const ms = S.reduced ? 0 : S.faceFade;
+  const swap = () => {
+    if (back.dataset.src !== src) return;
+    for (const el of [front, back]) el.style.transitionDuration = `${ms}ms`;
+    back.style.opacity = '1'; front.style.opacity = '0'; HER_FRONT = 1 - HER_FRONT;
+  };
+  back.dataset.src = src; back.onload = swap; back.src = src;
+  if (back.complete && back.naturalWidth) swap();
+}
+
+
+/* Style governs her social game. The published dealer rule is identical for all styles. */
+const STYLES = {
+  neutral: { beat:650, poker:.45, bluff:.1, help:'advice', note:'Even dealing. Gives an honest suggestion when asked.' },
+  affectionate: { beat:850, poker:.15, bluff:0, help:'peek', note:'Unhurried and open. Once per hand, asking lets you see her hole card.' },
+  playful: { beat:520, poker:.35, bluff:.65, help:'tease', note:'Provokes risky draws. Her patter can contradict her hands.' },
+  possessive: { beat:750, poker:.45, bluff:.35, help:'attention', note:'Expects attention. Watch her before asking for useful help.' },
+  obsessive: { beat:600, poker:.4, bluff:.25, help:'pattern', note:'Tracks your last decision and points out repeated risks.' },
+  cold: { beat:550, poker:.9, bluff:0, help:'silence', note:'Few words, a still face. The face-down card gives almost nothing away.' },
+  cruel: { beat:450, poker:.7, bluff:.85, help:'bait', note:'Urges the dangerous choice. Do you follow her voice or the cards?' },
+  vindictive: { beat:620, poker:.65, bluff:.55, help:'grudge', note:'Remembers a previous win against her and withholds help afterwards.' },
+  regal: { beat:900, poker:.8, bluff:.2, help:'permission', note:'A direct question receives a demand for courtesy. Ask properly to get advice.' },
+  clinical: { beat:600, poker:.85, bluff:0, help:'odds', note:'States the exact chance of busting, based on all cards you have seen.' },
+  ritual: { beat:850, poker:.5, bluff:0, help:'sequence', note:'You may ask before the first draw. After it, the silence is part of her ritual.' },
+  drill: { beat:420, poker:.55, bluff:0, help:'recall', seconds:12, note:'Twelve seconds for each decision. Asking takes time. At the bell, you stand.' },
+};
+const WORDS = {
+  neutral: { open:['Shall we?', 'Cut the deck.'], hit:['Another?', 'Your call.'], stand:['Let’s see.', 'Cards down.'], win:['Well played.', 'That one is yours.'], loss:['The table takes it.', 'Mine this time.'], push:['Level.', 'Stake back.'] },
+  affectionate: { open:['Sit here, beside me.', 'A little company?'], hit:['Take your time.', 'You can stop whenever you like.'], stand:['Good. Let’s turn mine.', 'Ready?'], win:['There you are. Well done.', 'I like seeing you win.'], loss:['Oh. Shall we try again?', 'Still here with me?'], push:['We can share that one.', 'Neither of us, then.'] },
+  playful: { open:['One little game. Famous last words.', 'I brought my innocent face.'], hit:['One more couldn’t hurt. Probably.', 'Feeling lucky yet?'], stand:['Giving up on adventure?', 'You sure?'], win:['There goes my innocent face.', 'You’re enjoying this.'], loss:['Oops. Pay up.', 'Should’ve trusted me. Or shouldn’t you?'], push:['Copycat.', 'We both get to be smug.'] },
+  possessive: { open:['Eyes here. We’re playing.', 'This table is ours.'], hit:['Watch my hands.', 'Still with me?'], stand:['Stay until I’m done.', 'Let me finish.'], win:['You’ve been paying attention.', 'You have my attention now.'], loss:['Mine. Stay for another.', 'Put them here.'], push:['Neither gets to leave yet.', 'Again, with me.'] },
+  obsessive: { open:['I remember how you play.', 'Let’s see what changes.'], hit:['The same choice again?', 'I’m keeping track.'], stand:['I thought you might.', 'Let’s compare.'], win:['I’ll remember that hand.', 'You changed the pattern.'], loss:['There it is again.', 'I knew that hesitation.'], push:['Precisely matched.', 'One more comparison.'] },
+  cold: { open:['Deal.', 'Sit.'], hit:['Card.', 'Done?'], stand:['Turn.', 'Enough.'], win:['Yours.', 'Fair.'], loss:['Mine.', 'Settled.'], push:['Push.', 'Returned.'] },
+  cruel: { open:['Let’s see how long those last.', 'Put something down.'], hit:['Go on. You want another.', 'Double it. Give me something to watch.'], stand:['Already?', 'How cautious.'], win:['Enjoy that while it lasts.', 'A brief improvement.'], loss:['That was worth waiting for.', 'You walked into that beautifully.'], push:['You escaped.', 'A reprieve.'] },
+  vindictive: { open:['We have unfinished business.', 'I kept the deck.'], hit:['Remember the last time?', 'Try that again.'], stand:['No more chances?', 'We’ll see.'], win:['Another one to remember.', 'I have a good memory.'], loss:['There. Settled.', 'That is more like it.'], push:['Still unfinished.', 'I can wait.'] },
+  regal: { open:['You may take the opposite chair.', 'Attend to the cards.'], hit:['Make your choice.', 'I shall wait.'], stand:['Then I shall show you.', 'As you wish.'], win:['You have earned that.', 'A worthy hand.'], loss:['Bring the chips here.', 'The table agrees with me.'], push:['An equal claim.', 'Your stake is returned.'] },
+  clinical: { open:['A useful sample. Begin.', 'Let’s record the outcomes.'], hit:['Observe the total.', 'A new observation.'], stand:['Test complete.', 'Now the comparison.'], win:['Positive return.', 'A sound result.'], loss:['A negative return.', 'The risk resolved.'], push:['No change.', 'Net zero.'] },
+  ritual: { open:['Cut. Place. Then we begin.', 'The same order, as always.'], hit:['The next card.', 'Let it fall.'], stand:['Now the turning.', 'Hands still.'], win:['Gather what is yours.', 'The circle closes.'], loss:['Leave them in their place.', 'The order holds.'], push:['Back to the beginning.', 'Nothing changes hands.'] },
+  drill: { open:['Twelve seconds. Decide.', 'Hands ready.'], hit:['Next decision.', 'Keep the count.'], stand:['Decision made.', 'Hold there.'], win:['Acceptable. Again.', 'Good work.'], loss:['Learn from it.', 'Review your decision.'], push:['Reset.', 'No result.'] },
+};
+const S = {
+  style:'playful', rounds:8, intel:6, tempo:0, voice:0, seed:'night-21',
+  reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  sound:true, vol:.7, faceFade:260, scale:.92, shiftX:.5, shiftY:1.01,
+};
+let G = null;
+let sessionId = 0;
+let timers = [];
+const activeStyle = () => STYLES[G?.config.style ?? S.style];
+function later(ms, action) {
+  const id = sessionId;
+  const timer = setTimeout(() => { if (id === sessionId) action(); }, ms);
+  timers.push(timer);
+}
+function cancelTimers() {
+  sessionId++;
+  timers.forEach(clearTimeout);
+  timers = [];
+}
+function beat() { return activeStyle().beat * (1 - .12 * G.config.tempo); }
+function talk(kind) {
+  const pool = WORDS[G.config.style][kind];
+  const key = kind + '|' + G.round;
+  const last = G.used[kind] ?? -1;
+  let index = Math.floor(hash01(G.config.seed + key + G.talks++) * pool.length);
+  if (index === last) index = (index + 1) % pool.length;
+  G.used[kind] = index;
+  say(pool[index]);
+}
+const SUITS = ['♠','♥','♣','♦'];
+const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+function value(card) { return card.rank === 'A' ? 11 : Math.min(10, RANKS.indexOf(card.rank) + 1); }
+function total(cards) {
+  let score = cards.reduce((sum, card) => sum + value(card), 0);
+  let soft = cards.filter(card => card.rank === 'A').length;
+  while (score > 21 && soft) { score -= 10; soft--; }
+  return { score, soft:soft > 0 };
+}
+function natural(hand) { return !hand.split && hand.cards.length === 2 && total(hand.cards).score === 21; }
+function makeShoe(seed) {
+  const cards = SUITS.flatMap(suit => RANKS.map(rank => ({rank, suit})));
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(hash01(seed + '|shuffle|' + i) * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  return cards;
+}
+function draw() {
+  if (!G.shoe.length) throw new Error('The shoe ran out during a hand.');
+  return G.shoe.pop();
+}
+function money(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
+function begin() {
+  cancelTimers();
+  G = {
+    config:{...S}, phase:'wager', bank:20, initial:20, bet:2, round:0, shoe:makeShoe(S.seed),
+    seen:[], history:[], hands:[], dealer:[], active:0, revealed:false,
+    used:{}, talks:0, peeks:0, questions:0, reads:0, late:0, mistakes:0, shoeNumber:0,
+  };
+  $('#summary').style.display = 'none';
+  $('#start').hidden = true;
+  $('#panel').classList.add('hidden');
+  $('#history').style.display = 'block';
+  $('#hand').replaceChildren();
+  $('#senses').replaceChildren();
+  $('#histRows').replaceChildren();
+  setFace('neutral');
+  narrate('She squares the deck and puts twenty chips within reach.');
+  talk('open');
+  render();
+}
+function newHand() {
+  if (!G || G.phase !== 'result') return;
+  G.phase = 'wager';
+  G.hands = []; G.dealer = []; G.revealed = false;
+  G.bet = [1,2,3,5].filter(bet => bet <= Math.min(G.bet,G.bank)).at(-1);
+  $('#hand').replaceChildren(); $('#senses').replaceChildren();
+  narrate('She gathers the cards. The next stake is yours to choose.');
+  render();
+}
+function deal() {
+  if (!G || G.phase !== 'wager' || G.bank < G.bet) return;
+  if (G.shoe.length < 32) {
+    G.shoe = makeShoe(G.config.seed + '|shoe|' + ++G.shoeNumber);
+    G.seen = [];
+    narrate('She shuffles the full deck before the next hand.');
+  }
+  G.round++; G.bank -= G.bet; G.active = 0; G.revealed = false;
+  G.asked = false; G.watched = false; G.courtesy = false; G.peek = false;
+  G.hands = [{cards:[], bet:G.bet, status:'playing', split:false}];
+  G.dealer = []; G.phase = 'dealing';
+  render();
+  const order = [G.hands[0].cards, G.dealer, G.hands[0].cards, G.dealer];
+  order.forEach((hand, index) => later(beat() * index, () => {
+    const card = draw();
+    hand.push(card);
+    if (index !== 3) G.seen.push(card);
+    SFX.pick(); render();
+    if (index === 3) {
+      later(beat(), () => {
+        if (natural(G.hands[0]) || total(G.dealer).score === 21) {
+          revealDealer(); settle();
+        } else { G.phase = 'player'; resetClock(); render(); }
+      });
+    }
+  }));
+}
+function resetClock() { G.remaining = activeStyle().seconds ?? null; }
+function current() { return G.hands[G.active]; }
+function hit() {
+  if (G?.phase !== 'player') return;
+  const hand = current(), card = draw();
+  hand.cards.push(card); G.seen.push(card); SFX.pick();
+  talk('hit');
+  const score = total(hand.cards).score;
+  if (score >= 21) {
+    hand.status = score > 21 ? 'bust' : 'stood';
+    if (score > 21) { G.mistakes++; setFace('amusement'); }
+    advance();
+  } else resetClock();
+  render();
+}
+function stand() {
+  if (G?.phase !== 'player') return;
+  current().status = 'stood';
+  talk('stand'); advance(); render();
+}
+function canDouble() {
+  return G?.phase === 'player' && current().cards.length === 2 && G.bank >= current().bet && !current().splitAce;
+}
+function doubleDown() {
+  if (!canDouble()) return;
+  const hand = current();
+  G.bank -= hand.bet; hand.bet *= 2; hand.doubled = true;
+  const card = draw(); hand.cards.push(card); G.seen.push(card);
+  hand.status = total(hand.cards).score > 21 ? 'bust' : 'stood';
+  SFX.pick(); narrate('One card, for twice the stake. She lays it down without turning it away.');
+  advance(); render();
+}
+function canSplit() {
+  return G?.phase === 'player' && G.hands.length === 1 && current().cards.length === 2 &&
+    value(current().cards[0]) === value(current().cards[1]) && G.bank >= current().bet;
+}
+function split() {
+  if (!canSplit()) return;
+  const hand = current();
+  G.bank -= hand.bet;
+  const second = hand.cards.pop();
+  hand.split = true;
+  G.hands.push({cards:[second], bet:hand.bet, status:'playing', split:true});
+  for (const next of G.hands) {
+    const card = draw(); next.cards.push(card); G.seen.push(card);
+    next.splitAce = next.cards[0].rank === 'A';
+    if (next.splitAce || total(next.cards).score === 21) next.status = 'stood';
+  }
+  SFX.pick(); narrate('She separates the pair. A fresh stake beside each hand.');
+  if (current().status !== 'playing') advance(); else resetClock();
+  render();
+}
+function surrender() {
+  if (G?.phase !== 'player' || current().cards.length !== 2 || current().split) return;
+  current().status = 'surrender';
+  advance(); render();
+}
+function advance() {
+  const next = G.hands.findIndex(hand => hand.status === 'playing');
+  if (next >= 0) { G.active = next; resetClock(); return; }
+  G.phase = 'dealer'; G.remaining = null; revealDealer(); render();
+  if (G.hands.every(hand => ['bust','surrender'].includes(hand.status))) { settle(); return; }
+  dealerStep();
+}
+function revealDealer() {
+  if (!G.revealed && !G.peek) G.seen.push(G.dealer[1]);
+  G.revealed = true; SFX.pick();
+}
+function dealerStep() {
+  later(beat(), () => {
+    if (G.phase !== 'dealer') return;
+    if (total(G.dealer).score < 17) {
+      const card = draw(); G.dealer.push(card); G.seen.push(card);
+      SFX.pick(); render(); dealerStep();
+    } else settle();
+  });
+}
+function returns(hand, dealer) {
+  const yours = total(hand.cards).score, hers = total(dealer).score;
+  const dealerNatural = dealer.length === 2 && hers === 21;
+  if (hand.status === 'surrender') return .5;
+  if (yours > 21) return 0;
+  if (natural(hand)) return dealerNatural ? 1 : 2.5;
+  if (dealerNatural) return 0;
+  if (hers > 21 || yours > hers) return 2;
+  return yours === hers ? 1 : 0;
+}
+function settle() {
+  if (!G || !['dealer','dealing'].includes(G.phase)) return;
+  let profit = 0;
+  for (const hand of G.hands) {
+    hand.pay = returns(hand, G.dealer) * hand.bet;
+    G.bank += hand.pay;
+    profit += hand.pay - hand.bet;
+    hand.status = hand.status === 'surrender' ? 'surrender' : hand.pay > hand.bet ? 'won' : hand.pay === hand.bet ? 'push' : 'lost';
+  }
+  G.history.push({ round:G.round, profit, total:total(G.dealer).score,
+    yours:G.hands.map(hand => total(hand.cards).score), cards:G.dealer.map(card => card.rank + card.suit).join(' '), bank:G.bank });
+  G.previousDecision = G.lastDecision;
+  G.phase = 'result';
+  talk(profit > 0 ? 'win' : profit < 0 ? 'loss' : 'push');
+  setFace(profit > 0 ? 'surprise' : profit < 0 ? 'amusement' : 'neutral');
+  SFX.point(profit >= 0);
+  render();
+  if (G.bank < 1 || G.round >= G.config.rounds) {
+    $('#status').textContent += ' · Session complete';
+    $('#next').textContent = 'Session digest · Space';
+  } else $('#next').textContent = 'Next hand · Space';
+}
+function next() {
+  if (G?.phase !== 'result') return;
+  if (G.bank < 1 || G.round >= G.config.rounds) finish(); else newHand();
+}
+function bustChance(cards) {
+  // Unknown hole card stays in the possible pool, preventing a hidden-card leak.
+  const unknown = SUITS.flatMap(suit => RANKS.map(rank => ({rank,suit})))
+    .filter(card => !G.seen.some(seen => seen.rank === card.rank && seen.suit === card.suit));
+  return unknown.length ? unknown.filter(card => total([...cards,card]).score > 21).length / unknown.length : 0;
+}
+function suggestion(hand, dealerUp) {
+  const {score,soft} = total(hand.cards);
+  if (soft && score < 18) return 'hit';
+  if (score <= 11) return 'hit';
+  if (score >= 17) return 'stand';
+  return dealerUp >= 7 || (score === 12 && dealerUp <= 3) ? 'hit' : 'stand';
+}
+function ask() {
+  if (G?.phase !== 'player' || G.asked) return;
+  const help = activeStyle().help;
+  G.questions++;
+  const good = suggestion(current(), value(G.dealer[0]));
+  const bad = good === 'hit' ? 'stand' : 'hit';
+  if (help === 'permission' && !G.courtesy) {
+    G.courtesy = true; say('How do you ask?'); $('#ask').textContent = 'May I ask your advice?'; return;
+  }
+  if (help === 'attention' && !G.watched) {
+    say('Look at me before you ask.'); return;
+  }
+  G.asked = true;
+  if (help === 'peek') {
+    G.peek = true; G.peeks++; G.seen.push(G.dealer[1]);
+    say('Here. Just between us.'); narrate('She tilts her second card towards you.'); render(); return;
+  }
+  if (help === 'silence') say('Your hand. Your decision.');
+  else if (help === 'odds') say('A draw busts in ' + Math.round(bustChance(current().cards) * 100) + ' percent of the unseen cards.');
+  else if (help === 'sequence' && current().cards.length > 2) say('The asking comes before the drawing.');
+  else if (help === 'grudge' && G.history.at(-1)?.profit > 0) say('You needed no help taking the last one.');
+  else if (help === 'recall') say('Count it. Then decide.');
+  else if (help === 'pattern' && G.previousDecision) say('Last time you chose to ' + G.previousDecision + '. Will you repeat it?');
+  else if (help === 'bait') say(bad === 'hit' ? 'Another. You can take it.' : 'Stay. I would hate to see you try.');
+  else if (help === 'tease') say(hash01(G.config.seed + '|ask|' + G.round) < .65 ? 'I would ' + bad + '. Unless I wouldn’t.' : 'I’d ' + good + '. Did you believe that?');
+  else say(good === 'hit' ? 'I would take a card.' : 'I would stay there.');
+  render();
+}
+function watch() {
+  if (G?.phase !== 'player' || G.watched) return;
+  G.watched = true; G.reads++;
+  const config = activeStyle();
+  // Tell reliability and deliberate masking depend on style and intellect.
+  const seed = G.config.seed + '|tell|' + G.round;
+  const masked = hash01(seed) < config.poker * (.55 + G.config.intel / 20);
+  const falseTell = hash01(seed + '|bluff') < config.bluff;
+  const high = value(G.dealer[1]) >= 8;
+  if (masked) sense('Her fingers lie still against the card. Her expression gives nothing away.');
+  else sense(high !== falseTell ? 'She holds the covered card firmly, its edge pinned beneath her thumb.' : 'She leaves a fingertip resting loosely on the covered card.');
+  if (hash01(seed + '|talk') < Math.max(0,.4 + .15 * G.config.voice)) talk('hit');
+  render();
+}
+function finish() {
+  if (!G || !['wager','result'].includes(G.phase)) return;
+  cancelTimers(); G.phase = 'done';
+  const difference = G.bank - G.initial;
+  const best = [...G.history].sort((a,b) => b.profit - a.profit)[0];
+  const mood = difference > 0 ? 'the commander left ahead' : difference < 0 ? 'she took the greater share' : 'they ended level';
+  const aims = {
+    affectionate:'enjoy a little time together', playful:'draw the commander into a risky choice',
+    possessive:'keep the commander’s attention at her table', obsessive:'study the commander’s repeated choices',
+    cold:'settle the game without fuss', cruel:'tempt the commander into a losing draw',
+    vindictive:'take back a previous loss', regal:'preside over a properly played game',
+    clinical:'observe decisions under uncertainty', ritual:'complete the game in its familiar order',
+    drill:'keep each decision within her count', neutral:'play a fair game together',
+  };
+  const parts = [
+    'They played blackjack at a quiet table, and ' + mood + '.',
+    'Her manner was ' + G.config.style + '.',
+    G.config.style === 'affectionate' && G.peeks ? 'She chose to show the commander a covered card when asked.' : '',
+    G.late ? 'She had to stop a hand when the commander let her count run out.' : '',
+    G.questions ? 'The commander asked for her advice during the game.' : '',
+    G.reads ? 'The commander watched the way she held the covered card.' : '',
+    best?.profit > 0 ? 'A winning hand broke her run.' : '',
+    'She set out to ' + aims[G.config.style] + '.',
+    G.config.style === 'drill' ? (G.late ? 'The count exposed a hesitation.' : 'The commander stayed within her count.') : '',
+    difference > 4 ? 'The commander left further ahead than an even session would suggest.' : difference < -4 ? 'The commander lost a substantial part of the starting stack.' : 'The return stayed close to an even session.',
+    'Afterwards, the cards lie squared and the commander’s hands rest on the table.',
+  ];
+  $('#sumWords').textContent = parts.filter(Boolean).join(' ');
+  $('#sumFacts').textContent = G.history.map(row => 'Hand ' + row.round + ' · you ' + row.yours.join(' / ') + ' · her ' + row.total + ' · ' + (row.profit > 0 ? '+' : '') + money(row.profit)).join('\n') +
+    '\nChips ' + money(G.initial) + ' → ' + money(G.bank) + ' · ' + G.reads + ' observations · ' + G.questions + ' questions';
+  $('#summary').style.display = 'block';
+  $('#again').focus(); render();
+}
+function cardNode(card, hidden) {
+  const node = document.createElement('div');
+  node.className = 'playing-card' + (hidden ? ' back' : ['♥','♦'].includes(card.suit) ? ' red' : '');
+  node.setAttribute('role','img');
+  node.setAttribute('aria-label',hidden ? 'Face-down card' : card.rank + ' ' + card.suit);
+  if (hidden) return node;
+  for (const cls of ['corner','corner bottom']) {
+    const corner = document.createElement('span'); corner.className = cls;
+    const rank = document.createElement('span'); rank.textContent = card.rank;
+    const suit = document.createElement('span'); suit.textContent = card.suit;
+    corner.append(rank,suit); node.append(corner);
+  }
+  const suit = document.createElement('span'); suit.className = 'suit'; suit.textContent = card.suit;
+  node.append(suit); return node;
+}
+function showCards(host, cards, concealed = false) {
+  // Keep existing nodes so drawing one card does not replay every deal animation.
+  const existing = [...host.children];
+  cards.forEach((card,index) => {
+    const hidden = concealed && index === 1;
+    const key = hidden ? 'hidden' : card.rank + card.suit;
+    if (existing[index]?.dataset.key === key) return;
+    const node = cardNode(card,hidden); node.dataset.key = key;
+    if (existing[index]) existing[index].replaceWith(node); else host.append(node);
+  });
+  [...host.children].slice(cards.length).forEach(node => node.remove());
+  const width = host.firstChild?.getBoundingClientRect().width ?? 64;
+  const step = Math.max(15,Math.min(width * .72,(host.clientWidth - width) / Math.max(1,cards.length - 1)));
+  [...host.children].forEach((node,index) => { node.style.marginLeft = index ? (step - width) + 'px' : '0'; });
+}
+function render() {
+  if (!G) return;
+  const player = G.phase === 'player', wager = G.phase === 'wager', result = G.phase === 'result';
+  $('#bank').textContent = money(G.bank) + ' chips';
+  $('#roundLabel').textContent = 'HAND ' + G.round + ' / ' + G.config.rounds;
+  $('#betting').hidden = !wager;
+  $('#table').hidden = G.phase === 'done';
+  $('#controls').hidden = G.phase === 'done';
+  $('#dealerTotal').textContent = G.dealer.length ? G.revealed || G.peek ? String(total(G.dealer).score) : value(G.dealer[0]) + ' + ?' : '';
+  showCards($('#dealerCards'),G.dealer,!G.revealed && !G.peek);
+  while ($('#players').children.length > G.hands.length) $('#players').lastChild.remove();
+  G.hands.forEach((hand,index) => {
+    let node = $('#players').children[index];
+    if (!node) {
+      node = document.createElement('div'); node.innerHTML = '<div class="table-label"><span></span><span></span></div><div class="cards"></div>';
+      $('#players').append(node);
+    }
+    node.className = 'player-hand' + (player && index === G.active ? ' active' : '') + (result ? ' settled' : '');
+    node.children[0].children[0].textContent = (G.hands.length > 1 ? 'HAND ' + (index + 1) : 'YOUR HAND') + ' · ' + money(hand.bet);
+    const {score,soft} = total(hand.cards);
+    node.children[0].children[1].textContent = natural(hand) ? 'BLACKJACK' : score + (soft ? ' soft' : '') + (hand.status === 'playing' ? '' : ' · ' + hand.status);
+    showCards(node.children[1],hand.cards);
+  });
+  for (const id of ['hit','stand','double','split','surrender','ask','read']) $( '#' + id).hidden = !player;
+  $('#double').disabled = !canDouble();
+  $('#split').disabled = !canSplit();
+  $('#surrender').disabled = !player || current().cards.length !== 2 || current().split;
+  $('#ask').disabled = !!G.asked; $('#read').disabled = !!G.watched;
+  $('#ask').textContent = G.courtesy && !G.asked ? 'May I ask your advice?' : 'Ask her';
+  $('#next').hidden = !result;
+  $('#leave').hidden = !wager && !result;
+  $('#clock').hidden = !player || !G.remaining;
+  $('#status').textContent = wager ? 'Choose a stake' : player ? (G.hands.length > 1 ? 'Play hand ' + (G.active + 1) : 'Your decision') :
+    G.phase === 'dealing' ? 'She deals' : G.phase === 'dealer' ? 'She reveals her hand' : result ? (G.history.at(-1).profit > 0 ? '+' : '') + money(G.history.at(-1).profit) + ' chips' : '';
+  for (const button of document.querySelectorAll('[data-bet]')) {
+    button.classList.toggle('picked',Number(button.dataset.bet) === G.bet);
+    button.disabled = Number(button.dataset.bet) > G.bank;
+  }
+  $('#histRows').replaceChildren(...G.history.map(row => {
+    const line = document.createElement('div'); line.className = 'history-row';
+    line.textContent = row.round + ' · ' + row.cards + ' · ' + (row.profit > 0 ? '+' : '') + money(row.profit);
+    return line;
+  }));
+}
+/* Prototype settings and stage art. Gameplay snapshots these settings on session start. */
+for (const [name,config] of Object.entries(STYLES)) {
+  const option = new Option(name,name);
+  $('#startStyle').add(option);
+  const button = document.createElement('button');
+  button.className = 'opt'; button.textContent = name;
+  button.onclick = () => chooseStyle(name);
+  $('#styles').append(button);
+}
+function chooseStyle(name) {
+  S.style = name; $('#startStyle').value = name;
+  $('#styleNote').textContent = $('#startNote').textContent = STYLES[name].note;
+  for (const button of $('#styles').children) button.classList.toggle('on',button.textContent === name);
+}
+chooseStyle(S.style);
+$('#startStyle').onchange = () => chooseStyle($('#startStyle').value);
+for (const id of ['intel','tempo','voice','rounds','faceFade','scale','shiftX','shiftY']) {
+  $('#'+id).oninput = () => {
+    S[id] = Number($('#'+id).value);
+    const label = $('#'+id+'V'); if (label) label.textContent = S[id];
+  };
+}
+$('#seed').onchange = () => { S.seed = $('#seed').value.trim() || 'night-21'; };
+$('#accent').oninput = () => document.documentElement.style.setProperty('--her',$('#accent').value);
+for (const key of Object.keys(ASSETS.bgs)) $('#bg').add(new Option(key,key));
+function setBackdrop(key) { $('#backdrop').style.backgroundImage = 'url("' + ASSETS.bgs[key] + '")'; $('#bg').value = key; }
+$('#bg').onchange = () => setBackdrop($('#bg').value);
+setBackdrop('loc_mess_hall');
+$('#sound').onchange = () => { S.sound = $('#sound').checked; if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
+$('#vol').oninput = () => { S.vol = Number($('#vol').value); if (A.master) A.master.gain.value = S.sound ? S.vol : 0; };
+$('#reduced').checked = S.reduced;
+$('#reduced').onchange = () => { S.reduced = $('#reduced').checked; document.body.classList.toggle('reduced',S.reduced); };
+$('#reduced').onchange();
+let spriteUrl = null;
+$('#file').onchange = () => {
+  const file = $('#file').files[0]; if (!file) return;
+  if (spriteUrl) URL.revokeObjectURL(spriteUrl);
+  spriteUrl = URL.createObjectURL(file); ASSETS.her = spriteUrl;
+  FACEST = {label:null,src:null}; setFace('neutral');
+};
+$('#faceFiles').onchange = () => {
+  Object.values(faces).flat().forEach(URL.revokeObjectURL);
+  for (const key of Object.keys(faces)) delete faces[key];
+  for (const file of $('#faceFiles').files) {
+    const label = LABELS.find(name => file.name.toLowerCase().startsWith(name));
+    if (label) (faces[label] ??= []).push(URL.createObjectURL(file));
+  }
+  $('#faceNote').textContent = 'Loaded: ' + (Object.keys(faces).join(', ') || 'no matching expressions');
+  FACEST = {label:null,src:null}; setFace('neutral');
+};
+function toggleSettings() {
+  const hidden = $('#panel').classList.toggle('hidden');
+  $('#settingsToggle').setAttribute('aria-expanded',String(!hidden));
+}
+$('#settingsToggle').onclick = toggleSettings;
+$('#go').onclick = async () => {
+  audioInit();
+  if (A.ctx?.state === 'suspended') await A.ctx.resume();
+  loadSamples(); begin();
+};
+$('#again').onclick = begin;
+$('#hit').onclick = () => { if (G?.phase === 'player') G.lastDecision = 'hit'; hit(); };
+$('#stand').onclick = () => { if (G?.phase === 'player') G.lastDecision = 'stand'; stand(); };
+$('#double').onclick = doubleDown; $('#split').onclick = split;
+$('#surrender').onclick = surrender;
+$('#ask').onclick = ask; $('#read').onclick = watch;
+$('#next').onclick = next; $('#deal').onclick = deal; $('#leave').onclick = finish;
+for (const button of document.querySelectorAll('[data-bet]')) button.onclick = () => {
+  if (G?.phase !== 'wager' || G.bank < Number(button.dataset.bet)) return;
+  G.bet = Number(button.dataset.bet); render();
+};
+addEventListener('keydown', event => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input,select,textarea')) return;
+  const key = event.key.toLowerCase();
+  if (key === 'h') { toggleSettings(); return; }
+  if (!$('#panel').classList.contains('hidden')) return;
+  const action = {'1':'hit','2':'stand','3':'double','4':'split'}[key];
+  if (action && G?.phase === 'player') { event.preventDefault(); $('#'+action).click(); }
+  if (key === ' ' && !event.target.closest('button') && G && ['wager','result'].includes(G.phase)) {
+    event.preventDefault();
+    if (G.phase === 'wager') deal(); else next();
+  }
+});
+let previousFrame = null;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = previousFrame === null ? 0 : Math.min(.1,(now - previousFrame) / 1000);
+  previousFrame = now;
+  for (const her of herLayers()) {
+    if (!her.naturalWidth) continue;
+    const height = innerHeight * S.scale;
+    const width = height * her.naturalWidth / her.naturalHeight;
+    her.style.height = height + 'px'; her.style.width = width + 'px';
+    her.style.left = (innerWidth * (.04 + S.shiftX) - width / 2) + 'px';
+    her.style.top = (innerHeight * (.04 + S.shiftY) - height) + 'px';
+    her.style.filter = 'brightness(.84)';
+    her.style.transform = S.reduced ? 'none' : 'scale(' + (1 + .004 * Math.sin(now / 1200)) + ')';
+  }
+  if (G?.phase === 'player' && G.remaining !== null && !document.hidden && $('#panel').classList.contains('hidden')) {
+    G.remaining = Math.max(0,G.remaining - dt);
+    $('#clock i').style.transform = 'scaleX(' + G.remaining / activeStyle().seconds + ')';
+    $('#status').textContent = 'Decide · ' + Math.ceil(G.remaining) + 's';
+    if (G.remaining === 0) { G.late++; narrate('Her finger taps the table. Time.'); stand(); }
+  }
+}
+addEventListener('resize', render);
+setFace('neutral');
+$('#table').hidden = $('#controls').hidden = true;
+requestAnimationFrame(frame);
+window.__S = S;
+window.__G = () => G;
+</script></body></html>
