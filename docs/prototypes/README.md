@@ -981,7 +981,7 @@ The author approved rounds 1–6 of `edge.html` on 2026-11-29. Run `npm run prot
 **Prototype wiring.** The tuning panel, local art picker and simulated day changes are for preview. The port reads the scene state and art through the extension and exposes the prototype's fit and marker in SYS › STAGE (P16c ruling 1).
 
 
-## `blackjack.html` — a quiet table (draft, round 1)
+## `blackjack.html` — a quiet table (draft, round 2)
 
 Requested on 2026-11-30. This prototype is awaiting the author's review. Build with `npm run proto -- blackjack`.
 
@@ -990,3 +990,6 @@ The stage, handwriting, expression crossfade, accents and non-vocal CC0 audio co
 All twelve styles have their own speech and conduct: optional advice, a shown hole card, misleading advice, attention before help, courtesy before help, recall of a previous choice or win, exact visible-information bust odds, or a twelve-second decision count. The published dealer draw rule stays the same. Covered cards stay absent from the DOM and visible totals until revealed. Personal tells can be masked or false by style and intellect. The model digest describes the outcome and notable conduct.
 
 **Prototype wiring and open decisions.** The chip bank, generated deck, style lines and help are local to the page. There are no campaign writes or model calls. The next review can decide the wager type and how much of her table-talk is generated. No new engine mechanic, journal entry or memory fact is introduced here. Production integration needs its own plan and memory verdict.
+
+
+Blackjack round 2 (2026-11-30): result expressions last 2.2 seconds and reset on the next hand and deal. Reactions and resting expressions follow all twelve styles. Neutral, affectionate, possessive and regal help is conditional, with attention and courtesy still required where appropriate. Cold, vindictive, obsessive, ritual and drill have explicit responses without falling through to general advice. Clinical gives visible-information odds, playful and cruel keep their table-talk and bait.

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Blackjack prototype, round 1, 2026-11-30. Draft for the author's review.
+<!-- Blackjack prototype, round 2, 2026-11-30. Draft for the author's review.
      Shell, handwriting, faces and non-vocal audio copied from rps.html.
      Build with npm run proto -- blackjack. No extension state is mutated. -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -228,7 +228,7 @@ body.reduced .playing-card { animation:none; }
 </div>
 <button id="settingsToggle" class="btn" aria-controls="panel">Settings · H</button>
 <div id="panel" class="hidden">
- <h4>blackjack · round 1</h4>
+ <h4>blackjack · round 2</h4>
  <div class="note">Game settings apply to the next session. The clock pauses while this panel is open.</div>
  <h4>her</h4><div class="row" id="styles"></div><div class="note" id="styleNote"></div>
  <label>session <select id="rounds"><option>4</option><option selected>8</option><option>12</option></select> hands</label>
@@ -251,7 +251,7 @@ body.reduced .playing-card { animation:none; }
  <p class="note">H settings · 1 hit · 2 stand · 3 double · 4 split · Space deal / next. Match the same seed to replay the shoe. Style changes her conduct, tells and help. She always stands on all seventeens.</p>
 </div>
 <div id="start"><div class="box">
- <h2>blackjack · a quiet table · round 1</h2>
+ <h2>blackjack · a quiet table · round 2</h2>
  She has found a deck and cleared a corner of the table. Twenty chips will do for keeping score.
  <p>You play against her hand. Get closer to twenty-one without going over. Her second card stays face down until you stand.</p>
  <p id="rules">One deck. She stands on every 17, including soft 17. Aces count as 1 or 11. Blackjack pays 3:2. Other wins pay 1:1, ties return the stake.
@@ -418,19 +418,43 @@ function showFace(src) {
 
 /* Style governs her social game. The published dealer rule is identical for all styles. */
 const STYLES = {
-  neutral: { beat:650, poker:.45, bluff:.1, help:'advice', note:'Even dealing. Gives an honest suggestion when asked.' },
-  affectionate: { beat:850, poker:.15, bluff:0, help:'peek', note:'Unhurried and open. Once per hand, asking lets you see her hole card.' },
+  neutral: { beat:650, poker:.45, bluff:.1, help:'advice', helpChance:.35, note:'Even dealing. Sometimes offers advice, sometimes keeps the choice yours.' },
+  affectionate: { beat:850, poker:.15, bluff:0, help:'peek', helpChance:.8, note:'Warm and open. May show her hole card when asked, or gently leave the decision to you.' },
   playful: { beat:520, poker:.35, bluff:.65, help:'tease', note:'Provokes risky draws. Her patter can contradict her hands.' },
-  possessive: { beat:750, poker:.45, bluff:.35, help:'attention', note:'Expects attention. Watch her before asking for useful help.' },
-  obsessive: { beat:600, poker:.4, bluff:.25, help:'pattern', note:'Tracks your last decision and points out repeated risks.' },
+  possessive: { beat:750, poker:.45, bluff:.35, help:'attention', helpChance:.5, note:'Expects attention before a question. Watching her earns a chance of help.' },
+  obsessive: { beat:600, poker:.4, bluff:.25, help:'pattern', note:'Studies your choices and recalls them. Expects you to decide for yourself.' },
   cold: { beat:550, poker:.9, bluff:0, help:'silence', note:'Few words, a still face. The face-down card gives almost nothing away.' },
   cruel: { beat:450, poker:.7, bluff:.85, help:'bait', note:'Urges the dangerous choice. Do you follow her voice or the cards?' },
-  vindictive: { beat:620, poker:.65, bluff:.55, help:'grudge', note:'Remembers a previous win against her and withholds help afterwards.' },
-  regal: { beat:900, poker:.8, bluff:.2, help:'permission', note:'A direct question receives a demand for courtesy. Ask properly to get advice.' },
+  vindictive: { beat:620, poker:.65, bluff:.55, help:'grudge', note:'Keeps her advice to herself, especially after you win a hand.' },
+  regal: { beat:900, poker:.8, bluff:.2, help:'permission', helpChance:.25, note:'Expects courtesy. A proper request may receive advice, or a dignified refusal.' },
   clinical: { beat:600, poker:.85, bluff:0, help:'odds', note:'States the exact chance of busting, based on all cards you have seen.' },
-  ritual: { beat:850, poker:.5, bluff:0, help:'sequence', note:'You may ask before the first draw. After it, the silence is part of her ritual.' },
+  ritual: { beat:850, poker:.5, bluff:0, help:'sequence', note:'Responds with her ritual of play. The choice of card remains yours.' },
   drill: { beat:420, poker:.55, bluff:0, help:'recall', seconds:12, note:'Twelve seconds for each decision. Asking takes time. At the bell, you stand.' },
 };
+// Resting and result expressions belong to her style. A result is a short reaction.
+const FACES = {
+  neutral:{rest:'neutral', win:'approval', lose:'disappointment'},
+  affectionate:{rest:'caring', win:'joy', lose:'approval'},
+  playful:{rest:'amusement', win:'amusement', lose:'surprise'},
+  possessive:{rest:'neutral', win:'pride', lose:'annoyance'},
+  obsessive:{rest:'curiosity', win:'realization', lose:'curiosity'},
+  cold:{rest:'neutral', win:'neutral', lose:'neutral'},
+  cruel:{rest:'amusement', win:'amusement', lose:'annoyance'},
+  vindictive:{rest:'neutral', win:'pride', lose:'annoyance'},
+  regal:{rest:'neutral', win:'pride', lose:'disappointment'},
+  clinical:{rest:'neutral', win:'realization', lose:'curiosity'},
+  ritual:{rest:'neutral', win:'approval', lose:'neutral'},
+  drill:{rest:'neutral', win:'approval', lose:'disapproval'},
+};
+function restingFace() { setFace(FACES[G.config.style].rest); }
+function resultFace(profit) {
+  const faces = FACES[G.config.style];
+  setFace(profit > 0 ? faces.lose : profit < 0 ? faces.win : faces.rest);
+  const round = G.round;
+  later(2200, () => {
+    if (G.phase === 'result' && G.round === round) restingFace();
+  });
+}
 const WORDS = {
   neutral: { open:['Shall we?', 'Cut the deck.'], hit:['Another?', 'Your call.'], stand:['Let’s see.', 'Cards down.'], win:['Well played.', 'That one is yours.'], loss:['The table takes it.', 'Mine this time.'], push:['Level.', 'Stake back.'] },
   affectionate: { open:['Sit here, beside me.', 'A little company?'], hit:['Take your time.', 'You can stop whenever you like.'], stand:['Good. Let’s turn mine.', 'Ready?'], win:['There you are. Well done.', 'I like seeing you win.'], loss:['Oh. Shall we try again?', 'Still here with me?'], push:['We can share that one.', 'Neither of us, then.'] },
@@ -511,7 +535,7 @@ function begin() {
   $('#hand').replaceChildren();
   $('#senses').replaceChildren();
   $('#histRows').replaceChildren();
-  setFace('neutral');
+  restingFace();
   narrate('She squares the deck and puts twenty chips within reach.');
   talk('open');
   render();
@@ -519,6 +543,7 @@ function begin() {
 function newHand() {
   if (!G || G.phase !== 'result') return;
   G.phase = 'wager';
+  restingFace();
   G.hands = []; G.dealer = []; G.revealed = false;
   G.bet = [1,2,3,5].filter(bet => bet <= Math.min(G.bet,G.bank)).at(-1);
   $('#hand').replaceChildren(); $('#senses').replaceChildren();
@@ -536,6 +561,7 @@ function deal() {
   G.asked = false; G.watched = false; G.courtesy = false; G.peek = false;
   G.hands = [{cards:[], bet:G.bet, status:'playing', split:false}];
   G.dealer = []; G.phase = 'dealing';
+  restingFace();
   render();
   const order = [G.hands[0].cards, G.dealer, G.hands[0].cards, G.dealer];
   order.forEach((hand, index) => later(beat() * index, () => {
@@ -562,7 +588,7 @@ function hit() {
   const score = total(hand.cards).score;
   if (score >= 21) {
     hand.status = score > 21 ? 'bust' : 'stood';
-    if (score > 21) { G.mistakes++; setFace('amusement'); }
+    if (score > 21) { G.mistakes++; setFace(FACES[G.config.style].win); }
     advance();
   } else resetClock();
   render();
@@ -653,7 +679,7 @@ function settle() {
   G.previousDecision = G.lastDecision;
   G.phase = 'result';
   talk(profit > 0 ? 'win' : profit < 0 ? 'loss' : 'push');
-  setFace(profit > 0 ? 'surprise' : profit < 0 ? 'amusement' : 'neutral');
+  resultFace(profit);
   SFX.point(profit >= 0);
   render();
   if (G.bank < 1 || G.round >= G.config.rounds) {
@@ -691,19 +717,40 @@ function ask() {
     say('Look at me before you ask.'); return;
   }
   G.asked = true;
-  if (help === 'peek') {
+  if (activeStyle().helpChance !== undefined &&
+      hash01(G.config.seed + '|help|' + G.round) >= activeStyle().helpChance) {
+    const refusals = {
+      advice:'We are opponents at this table. Make your own choice.',
+      peek:'I’ll keep this one to myself. You can decide.',
+      attention:'I have your attention. Now show me your judgement.',
+      permission:'You asked properly. I shall still leave the decision to you.',
+    };
+    say(refusals[help]);
+  } else if (help === 'peek') {
     G.peek = true; G.peeks++; G.seen.push(G.dealer[1]);
-    say('Here. Just between us.'); narrate('She tilts her second card towards you.'); render(); return;
-  }
-  if (help === 'silence') say('Your hand. Your decision.');
+    say('Here. Just between us.'); narrate('She tilts her second card towards you.');
+  } else if (help === 'silence') say('Your hand. Your decision.');
   else if (help === 'odds') say('A draw busts in ' + Math.round(bustChance(current().cards) * 100) + ' percent of the unseen cards.');
-  else if (help === 'sequence' && current().cards.length > 2) say('The asking comes before the drawing.');
-  else if (help === 'grudge' && G.history.at(-1)?.profit > 0) say('You needed no help taking the last one.');
+  else if (help === 'sequence') say(current().cards.length > 2
+    ? 'The asking comes before the drawing.'
+    : 'Place the stake. Read the cards. Then make your choice.');
+  else if (help === 'grudge') say(G.history.at(-1)?.profit > 0
+    ? 'You needed no help taking the last one.'
+    : 'You came to play against me. Do so.');
   else if (help === 'recall') say('Count it. Then decide.');
-  else if (help === 'pattern' && G.previousDecision) say('Last time you chose to ' + G.previousDecision + '. Will you repeat it?');
+  else if (help === 'pattern') say(G.previousDecision
+    ? 'Last time you chose to ' + G.previousDecision + '. Will you repeat it?'
+    : 'I want to see what you choose without me.');
   else if (help === 'bait') say(bad === 'hit' ? 'Another. You can take it.' : 'Stay. I would hate to see you try.');
   else if (help === 'tease') say(hash01(G.config.seed + '|ask|' + G.round) < .65 ? 'I would ' + bad + '. Unless I wouldn’t.' : 'I’d ' + good + '. Did you believe that?');
-  else say(good === 'hit' ? 'I would take a card.' : 'I would stay there.');
+  else if (['advice','attention','permission'].includes(help)) {
+    const words = {
+      advice: good === 'hit' ? 'I would take a card.' : 'I would stay there.',
+      attention: good === 'hit' ? 'With me now? Take another.' : 'Keep your hand there. Stay.',
+      permission: good === 'hit' ? 'Since you asked: take a card.' : 'My advice is to stand.',
+    };
+    say(words[help]);
+  }
   render();
 }
 function watch() {
